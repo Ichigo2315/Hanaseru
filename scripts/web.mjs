@@ -29,12 +29,15 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { AgentSession, listCompanies, supportedModels } from "./lib/agent.mjs";
+import { AgentSession, listCompanies } from "./lib/agent.mjs";
+import { engineOf, modelPool } from "./lib/models.mjs";
 import { CodexSession } from "./lib/codex.mjs";
 import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
-import { PROVIDERS, loadSettings, saveSettings } from "./lib/settings.mjs";
+import { KIND_ROLE, loadSettings, saveSettings } from "./lib/settings.mjs";
+
+const PROVIDERS = ["claude", "codex"];
 import { INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
 
 const args = process.argv.slice(2);
@@ -157,8 +160,8 @@ async function route(req, url) {
     }
     if (p === "/api/agent") return snapshot(channelOf(q.get("ch")));
     if (p === "/api/settings") return { ...loadSettings(), defaultMinutes: loadConfig().interview?.defaultMinutes ?? 45, defaultMode: loadConfig().interview?.mode ?? "assist" };
-    if (p === "/api/models") return { models: await supportedModels() };
-    if (p === "/api/providers") return { active: loadSettings().provider, ...(await providerStatus({ fresh: q.get("fresh") === "1" })) };
+    if (p === "/api/models") return { models: await modelPool({ fresh: q.get("fresh") === "1" }) };
+    if (p === "/api/providers") return providerStatus({ fresh: q.get("fresh") === "1" });
   }
   if (req.method === "POST") {
     // Only same-origin pages may write (blocks other sites from posting to localhost).
@@ -217,9 +220,10 @@ async function startAgent({ kind, company, minutes, mode, question, force }) {
   const ch = kind === "study" ? "study" : "main";
   company = String(company ?? "").replace(/\s+/g, " ").trim();
   if (kind !== "study" && (!company || company.length > 80)) throw Object.assign(new Error("请填写公司"), { status: 400 });
-  const { provider } = loadSettings();
+  // The engine follows the model chosen for this kind's role (interviewer / prep / study).
+  const provider = engineOf(loadSettings().agent[KIND_ROLE[kind]].model);
   const engine = (await providerStatus())[provider];
-  if (!engine?.loggedIn) throw Object.assign(new Error(`还没有登录 ${ENGINE_NAMES[provider]}：请在「设置 → AI 引擎」里点「登录」。`), { status: 409, needLogin: provider });
+  if (!engine?.loggedIn) throw Object.assign(new Error(`这里选的是 ${ENGINE_NAMES[provider]} 的模型，但还没有登录：请在「设置 → AI 引擎」里点「登录」，或换一个已登录引擎的模型。`), { status: 409, needLogin: provider });
   const prev = sessions[ch];
   if (prev && prev.state === "busy" && !force) throw Object.assign(new Error("还有一个会话正在进行"), { status: 409 });
   prev?.close();

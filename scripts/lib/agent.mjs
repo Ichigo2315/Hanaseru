@@ -98,9 +98,9 @@ export async function rubyMixed(text) {
 
 // ---------- models ----------
 let modelsCache = null;
-/** Models the local Claude Code offers (with fast-mode / effort support), asked once per server run. */
-export async function supportedModels() {
-  if (modelsCache) return modelsCache;
+/** Models the local Claude Code offers (with fast-mode / effort support); cached until asked for fresh. */
+export async function supportedModels({ fresh = false } = {}) {
+  if (modelsCache && !fresh) return modelsCache;
   async function* idle() { await new Promise(() => {}); }
   const q = query({ prompt: idle(), options: { cwd: ROOT, pathToClaudeCodeExecutable: claudePath(), env: childEnv(), settingSources: ["user"], tools: [] } });
   try {
@@ -143,8 +143,8 @@ export class AgentSession {
   }
 
   summary() {
-    const { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error } = this;
-    return { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error };
+    const { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error, note } = this;
+    return { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error, note: note ?? null };
   }
 
   emit(type, data) {
@@ -155,9 +155,11 @@ export class AgentSession {
     this.emit("meta", this.summary());
   }
 
+  // Settings store "claude:<model>" (one pool with Codex models); the SDK wants the bare model.
   roleOptions(r, models) {
-    const fast = r.fast && fastCapable(r.model, models);
-    return { model: r.model || undefined, effort: r.effort || undefined, thinking: r.thinking === "disabled" ? { type: "disabled" } : undefined, fast };
+    const model = String(r.model ?? "").replace(/^claude:/, "");
+    const fast = r.fast && fastCapable(model, models);
+    return { model: model || undefined, effort: r.effort || undefined, thinking: r.thinking === "disabled" ? { type: "disabled" } : undefined, fast };
   }
 
   async start(firstMessage) {
@@ -240,8 +242,12 @@ export class AgentSession {
   async switchRole(role) {
     if (this.role === role) return;
     this.role = role;
+    const next = loadSettings().agent[role];
+    // The review continues this conversation, so it stays on this engine: a Codex model chosen for "review"
+    // can't take over a Claude interview. Keep the interviewer's model in that case.
+    if (String(next.model).startsWith("codex:")) { this.meta({ note: "复盘设置的是 Codex 模型，复盘接着面试的对话进行，所以继续用面试官的模型。" }); return; }
     const models = await supportedModels().catch(() => null);
-    const r = this.roleOptions(loadSettings().agent[role], models);
+    const r = this.roleOptions(next, models);
     this.fast.requested = r.fast;
     this.meta({});
     try {

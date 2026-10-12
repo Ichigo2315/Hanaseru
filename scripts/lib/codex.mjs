@@ -9,7 +9,8 @@ import { Codex } from "@openai/codex-sdk";
 import { AgentSession, WEB_NOTE, childEnv, toolStatus } from "./agent.mjs";
 import { activeSession, clock } from "./clock.mjs";
 import { cli } from "./providers.mjs";
-import { loadSettings } from "./settings.mjs";
+import { modelPool } from "./models.mjs";
+import { KIND_ROLE, loadSettings } from "./settings.mjs";
 import { ROOT } from "./store.mjs";
 
 const CODEX_NOTE = `${WEB_NOTE}
@@ -34,24 +35,33 @@ export class CodexSession extends AgentSession {
   }
 
   async start(firstMessage) {
-    const s = loadSettings().codex;
+    const r = loadSettings().agent[KIND_ROLE[this.kind] ?? "interviewer"];
+    const model = String(r.model).replace(/^codex:/, "");
+    const entry = (await modelPool().catch(() => [])).find((m) => m.id === r.model);
+    const fast = Boolean(r.fast && entry?.fast);
+    this.fast.requested = fast;
     const bin = cli("codex");
     const codex = new Codex({
       env: childEnv(),
       ...(bin?.[1] ? {} : { codexPathOverride: bin?.[0] }),
       // The Codex desktop app may set windows.sandbox = "elevated", whose setup fails outside the app.
-      config: process.platform === "win32" ? { windows: { sandbox: "unelevated" } } : undefined,
+      config: {
+        ...(process.platform === "win32" ? { windows: { sandbox: "unelevated" } } : {}),
+        // Codex's "Fast" speed tier (higher usage), offered per model in its catalog.
+        ...(fast ? { service_tier: "priority" } : {}),
+      },
     });
     this.thread = codex.startThread({
       workingDirectory: ROOT,
       sandboxMode: "workspace-write",
       approvalPolicy: "never",
       skipGitRepoCheck: true,
-      model: s.model || undefined,
-      modelReasoningEffort: s.effort || undefined,
+      model: model || undefined,
+      modelReasoningEffort: r.effort || undefined,
       webSearchMode: this.kind === "prep" ? "live" : "disabled",
     });
-    this.meta({ model: s.model ? `codex · ${s.model}` : "codex" });
+    this.fast.state = fast ? "on" : null;
+    this.meta({ model: `codex · ${entry?.name && model ? entry.name : model || "默认"}` });
     this.enqueue(`${CODEX_NOTE}\n\n${translate(firstMessage)}`);
   }
 

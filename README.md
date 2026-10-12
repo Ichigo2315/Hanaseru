@@ -43,10 +43,10 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 
 | 引擎 | 账号 | 说明 |
 |---|---|---|
-| **Claude Code**（默认） | Claude 订阅（Pro / Max） | 可以按「面试官 / 复盘 / 调研 / 会话」分别选模型，支持 fast mode |
-| **Codex** | ChatGPT 订阅（Plus / Pro 等） | 所有会话共用一个模型和思考强度设置 |
+| **Claude Code**（默认） | Claude 订阅（Pro / Max） | Opus / Sonnet / Haiku 等，Opus 支持 fast mode |
+| **Codex** | ChatGPT 订阅（Plus / Pro 等） | Codex 模型目录里的 GPT 模型，大多支持 Fast 档 |
 
-没登录时页面顶部会提示，点「去登录」→ 设置里的「AI 引擎」→「登录」，浏览器会打开官方登录页面，登录完成后状态自动变成「已登录」。如果登录页面给了一段代码，粘贴到设置里的输入框提交。凭据保存在各自的位置（`~/.claude`、`~/.codex`），和你单独安装的 Claude Code / Codex 共用。
+用哪个引擎由「模型」里选的模型决定，两个都可以登录、混着用。当前设置用到的引擎没登录时，页面顶部会提示，点「去登录」→ 设置页的「账号与 AI 引擎」→「登录」，浏览器会打开官方登录页面，登录完成后状态自动变成「已登录」。如果登录页面给了一段代码，粘贴到设置里的输入框提交。凭据保存在各自的位置（`~/.claude`、`~/.codex`），和你单独安装的 Claude Code / Codex 共用。
 
 用 Codex 时的差别：Codex 没有斜杠命令和计时 hook，Hanaseru 会把工作流和面试计时写进发给它的消息里；它在自己的沙箱里运行（只能改仓库里的文件，调研时可以联网搜索）。Windows 上使用「unelevated」沙箱，不影响 Codex 桌面版自己的设置。
 
@@ -78,19 +78,25 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 | `F` | 注音开关 |
 | `Z` | 撤销上一次评分 |
 
-### 模型设置
+### 设置页
 
-设置里可以给「面试官」「复盘」「调研」「自由会话」分别选模型和参数，保存在 `data/settings.json`；默认值可以写在 `hanaseru.config.json` 的 `web.agent` 里（见 `hanaseru.config.example.json`）。面试结束进入复盘时，同一个会话会自动切换到「复盘」的设置。界面上显示的是 Claude Code 实际返回的模型。
+右上角齿轮打开设置页（`#settings`），分为：账号与 AI 引擎、模型、语音输入、朗读、外观、服务。
+
+**模型**：「面试官」「复盘」「调研」「自由会话」各自从**同一个模型列表**里选，Claude 和 Codex 的模型都在里面；用哪个引擎由所选模型决定。列表是从本机的 Claude Code（Agent SDK）和 Codex（`codex debug models`）实时读取的，它们升级后这里跟着变，也可以点「刷新模型列表」。设置保存在 `data/settings.json`，默认值可以写在 `hanaseru.config.json` 的 `web.agent` 里（模型写成 `claude:sonnet`、`codex:gpt-6-luna` 这样，见 `hanaseru.config.example.json`）。
 
 | 选项 | 说明 |
 |---|---|
-| 模型 | 默认（跟随 Claude Code 设置）/ Opus 5.5 / Sonnet 5.5 / Haiku 5.5。默认推荐：面试官 Sonnet（快）、复盘 Opus（质量）、调研 Sonnet |
-| effort | 思考和回答的仔细程度，越高越慢、用量越多 |
-| 扩展思考 | 默认自适应；关闭后回复更快 |
-| fast mode | 用 Opus 但输出更快（约 2.5 倍），只支持 Opus 5.5 / 5 / 4.8。订阅用户需要先在 claude.ai 开启 usage credits，费用从 usage credits 扣、比标准速度贵。没生效时界面会显示原因 |
-| 最多轮数（调研） | 一次调研最多调用工具多少轮，留空不限 |
+| 模型 | 默认推荐：面试官 Sonnet（快）、复盘 Opus（质量）、调研和自由会话 Sonnet。「默认」表示跟随 Claude Code / Codex 自己的设置 |
+| 思考强度 | 选项随模型变化（Codex 的模型可能有 ultra），越高越仔细、越慢、用量越多 |
+| 扩展思考 | 只有 Claude；关闭后回复更快 |
+| fast mode | 只在支持的模型上可选。Claude：Opus 输出约快 2.5 倍，订阅用户从 usage credits 扣费；Codex：模型目录里的「Fast」档（1.5–2 倍速，用量更多）。Claude 没生效时界面会显示原因 |
+| 最多轮数（调研，只有 Claude） | 一次调研最多调用工具多少轮，留空不限 |
 
-AI 在面试中只能读文件、联网搜索、运行 `node scripts/*.mjs`、写 `data/` 下的文件，其他操作都会被拒绝。
+复盘接着面试的对话进行，所以复盘和面试官必须用同一个引擎；两者不一致时，复盘继续用面试官的模型，设置页会提示。
+
+**语音输入**：选麦克风、测试音量和识别。浏览器要先获得麦克风权限才会给出设备的真实名称，没权限时页面上有「允许访问麦克风」按钮。
+
+用 Claude 时，AI 只能读文件、联网搜索、运行 `node scripts/*.mjs`、写 `data/` 下的文件，其他操作都会被拒绝；用 Codex 时由 Codex 自己的沙箱限制在仓库目录内。
 
 ## 备用：在终端里用（Claude Code / Codex）
 

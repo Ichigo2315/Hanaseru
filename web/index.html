@@ -368,12 +368,34 @@ dialog::backdrop { background: rgb(0 0 0 / 35%); }
 dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .set-row:last-of-type { border-bottom: 0; }
-dialog h2.sub { font-size: 15px; margin: 18px 0 6px; }
+.settings-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 24px; align-items: start; }
+.settings-nav { position: sticky; top: 76px; display: grid; gap: 2px; }
+.settings-nav a { padding: 7px 12px; border-radius: 9px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.settings-nav a:hover { color: var(--ink); background: var(--surface-2); }
+.settings-nav a[aria-current="true"] { color: var(--ink); background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
+.settings-main { display: grid; gap: 16px; }
+.set-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; scroll-margin-top: 76px; }
+.set-card h2 { font-size: 16px; margin: 0 0 8px; }
+.set-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.set-card-head h2 { margin: 0; }
+.set-card > .help { margin: 0 0 12px; }
+.set-row .btn { flex: none; white-space: nowrap; }
+.mic-perm { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin: 6px 0; border-radius: 10px; background: var(--surface-2); font-size: 13px; color: var(--muted); }
+.mic-perm span { flex: 1 1 240px; }
+.role-box select optgroup { font-weight: 600; }
+.role-engine { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-left: 6px; background: var(--surface-2); color: var(--muted); }
+.role-warn { font-size: 12.5px; color: var(--hard); }
+@media (max-width: 720px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-nav { position: static; display: flex; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+  .settings-nav a { flex: none; }
+  .set-card { padding: 14px; }
+}
 .engines { display: grid; gap: 10px; margin: 10px 0 4px; }
 .engine { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
-.engine.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.engine.used { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .engine-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.engine-head label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; margin-right: auto; }
+.engine-head .engine-name { display: inline-flex; align-items: baseline; gap: 8px; font-weight: 600; margin-right: auto; }
 .engine-state { font-size: 12.5px; color: var(--muted); }
 .engine-state.ok { color: var(--good); }
 .engine-state.bad { color: var(--again); }
@@ -647,6 +669,64 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
     </form>
   </section>
 
+  <section id="view-settings" hidden>
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="设置分类">
+        <a href="#settings/account">账号</a>
+        <a href="#settings/models">模型</a>
+        <a href="#settings/mic-input">语音输入</a>
+        <a href="#settings/speech">朗读</a>
+        <a href="#settings/look">外观</a>
+        <a href="#settings/service">服务</a>
+      </nav>
+      <div class="settings-main">
+        <section class="set-card" id="set-account">
+          <h2>账号与 AI 引擎</h2>
+          <p class="help">面试、调研和自由会话由 AI 运行，用你自己的订阅账号登录，不需要 API key。用哪个引擎由下面「模型」里选的模型决定，两个都可以登录。</p>
+          <div class="engines" id="engines"><p class="help">检查中…</p></div>
+        </section>
+        <section class="set-card" id="set-models">
+          <div class="set-card-head"><h2>模型</h2><button class="btn" type="button" id="models-refresh" title="重新向 Claude Code 和 Codex 读取可用模型">刷新模型列表</button></div>
+          <p class="help" id="model-help">每个用途从同一个模型列表里选，Claude 和 Codex 的模型都在里面。模型列表来自本机的 Claude Code 和 Codex，它们更新后这里会跟着变。修改从下一场面试 / 调研 / 会话开始生效。</p>
+          <div id="model-settings"><p class="help">加载中…</p></div>
+        </section>
+        <section class="set-card" id="set-mic-input">
+          <h2>语音输入</h2>
+          <div class="set-row"><span>麦克风<small id="mic-hint"></small></span><select id="set-mic" style="max-width:260px"></select></div>
+          <div class="mic-perm" id="mic-perm" hidden>
+            <span>浏览器要先获得麦克风权限，才会告诉网页设备的真实名称。</span>
+            <button class="btn" type="button" id="mic-perm-btn">允许访问麦克风</button>
+          </div>
+          <div class="mic-test">
+            <button class="btn" id="mic-test" type="button">测试麦克风</button>
+            <div class="meter" aria-hidden="true"><i id="mic-level"></i></div>
+            <div class="mic-test-text" id="mic-test-text">点「测试麦克风」后说一句日语：音量条会跟着跳动，下面会显示识别出的文字。</div>
+          </div>
+        </section>
+        <section class="set-card" id="set-speech">
+          <h2>朗读</h2>
+          <div class="set-row"><span>日语语音<small id="voice-hint"></small></span><select id="set-voice" style="max-width:220px"></select></div>
+          <div class="set-row"><span>朗读速度 <small id="rate-label"></small></span><input type="range" id="set-rate" min="0.6" max="1.3" step="0.05"></div>
+          <div class="set-row"><span>复习翻面时自动朗读</span><input type="checkbox" id="set-autospeak"></div>
+        </section>
+        <section class="set-card" id="set-look">
+          <h2>外观</h2>
+          <div class="set-row"><span>主题</span>
+            <div class="seg" id="seg-theme">
+              <button data-v="auto">跟随系统</button><button data-v="light">亮色</button><button data-v="dark">暗色</button>
+            </div>
+          </div>
+          <div class="set-row"><span>注音<small>关闭后鼠标悬停仍可查看；快捷键 F</small></span><input type="checkbox" id="set-furigana"></div>
+        </section>
+        <section class="set-card" id="set-service">
+          <h2>服务</h2>
+          <div class="set-row"><span>本地服务<small>停止后台运行的 Hanaseru 服务。进行中的面试会结束；之后从开始菜单的 Hanaseru 重新打开。</small></span>
+            <button class="btn danger" id="btn-shutdown" type="button">退出服务</button></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
   <section id="view-review" class="review-wrap" hidden></section>
 
   <section id="view-cards" hidden>
@@ -690,36 +770,6 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   </section>
 </main>
 
-<dialog id="settings" class="wide">
-  <h2>设置</h2>
-  <h2 class="sub" id="engines-title">AI 引擎</h2>
-  <p class="help">面试、调研和自由会话由下面选中的 AI 运行，用你自己的账号登录，不需要 API key。</p>
-  <div class="engines" id="engines"><p class="help">检查中…</p></div>
-  <h2 class="sub">外观与朗读</h2>
-  <div class="set-row"><span>主题</span>
-    <div class="seg" id="seg-theme">
-      <button data-v="auto">跟随系统</button><button data-v="light">亮色</button><button data-v="dark">暗色</button>
-    </div>
-  </div>
-  <div class="set-row"><span>注音<small>关闭后鼠标悬停仍可查看</small></span><input type="checkbox" id="set-furigana"></div>
-  <div class="set-row"><span>翻面自动朗读</span><input type="checkbox" id="set-autospeak"></div>
-  <div class="set-row"><span>朗读速度 <small id="rate-label"></small></span><input type="range" id="set-rate" min="0.6" max="1.3" step="0.05"></div>
-  <div class="set-row"><span>日语语音<small id="voice-hint"></small></span><select id="set-voice" style="max-width:190px"></select></div>
-  <h2 style="margin-top:18px">麦克风</h2>
-  <div class="set-row"><span>输入设备<small id="mic-hint"></small></span><select id="set-mic" style="max-width:220px"></select></div>
-  <div class="mic-test">
-    <button class="btn" id="mic-test" type="button">测试麦克风</button>
-    <div class="meter" aria-hidden="true"><i id="mic-level"></i></div>
-    <div class="mic-test-text" id="mic-test-text">点「测试麦克风」后说一句日语：音量条会跟着跳动，下面会显示识别出的文字。</div>
-  </div>
-  <h2 style="margin-top:18px">模型</h2>
-  <p class="help" id="model-help">修改后从下一场面试 / 调研 / 会话开始生效。</p>
-  <div id="model-settings"><p class="help">加载中…</p></div>
-  <div class="dialog-foot">
-    <button class="btn danger" id="btn-shutdown" title="停止本地服务（进行中的面试会结束）">退出服务</button>
-    <button class="btn" id="settings-close">完成</button>
-  </div>
-</dialog>
 
 <dialog id="card-dialog" class="card-dialog" aria-label="卡片详情">
   <div class="cd-head">
@@ -816,8 +866,7 @@ function applySettings() {
 function setSetting(k, v) { settings[k] = v; store.set(k, v); applySettings(); }
 
 $("#btn-furigana").onclick = () => setSetting("furigana", !settings.furigana);
-$("#btn-settings").onclick = () => { fillVoices(); $("#settings").showModal(); };
-$("#settings-close").onclick = () => $("#settings").close();
+$("#btn-settings").onclick = () => { location.hash = "#settings"; };
 $("#seg-theme").onclick = (e) => { if (e.target.dataset.v) setSetting("theme", e.target.dataset.v); };
 $("#set-furigana").onchange = (e) => setSetting("furigana", e.target.checked);
 $("#set-autospeak").onchange = (e) => setSetting("autospeak", e.target.checked);
@@ -835,7 +884,7 @@ function fillVoices() {
   sel.value = voices.some((v) => v.voiceURI === settings.voice) ? settings.voice : "";
   $("#voice-hint").textContent = !synth ? "此浏览器不支持朗读" : voices.length ? "" : "未找到日语语音，请在系统设置里添加日语语音包";
 }
-if (synth) synth.onvoiceschanged = () => { if ($("#settings").open) fillVoices(); };
+if (synth) synth.onvoiceschanged = () => { if (!$("#view-settings").hidden) fillVoices(); };
 function speak(text) {
   if (!synth || !text) return;
   synth.cancel();
@@ -1311,8 +1360,7 @@ function renderList(items) {
   return html;
 }
 
-// ---------- model settings ----------
-const MODEL_OPTIONS = [["", "默认（跟随 Claude Code 设置）"], ["claude-opus-5-5", "Opus 5.5"], ["claude-sonnet-5-5", "Sonnet 5.5"], ["claude-haiku-5-5", "Haiku 5.5"]];
+// ---------- model settings: one pool across Claude Code and Codex ----------
 const ROLE_NAMES = { interviewer: "面试官", review: "复盘", prep: "调研", study: "自由会话" };
 const ROLE_HELP = { interviewer: "每轮对话都要等它回复，建议用响应快的模型。", review: "面试结束后整理复盘、写卡片，质量更重要。", prep: "联网搜索并整理成文档。", study: "回答日语问题并生成卡片，响应快更顺手。" };
 const FAST_REASONS = {
@@ -1320,107 +1368,111 @@ const FAST_REASONS = {
   network_error: "fast mode 可用性检查失败（网络）", not_first_party: "只支持 Anthropic 直连", disabled_by_env: "被环境变量禁用",
   model_not_allowed: "当前模型不支持 fast mode", sdk_opt_in_required: "本会话没有开启 fast mode", pending: "正在检查可用性", unknown: "原因不明",
 };
+const ENGINE_LABEL = { claude: "Claude", codex: "Codex" };
 let agentSettings = null;
-const appSettings = { provider: "claude", codex: { model: "", effort: "" } };
-let models = null;
+let models = null; // /api/models: [{ id: "claude:opus" | "codex:gpt-…", engine, model, name, efforts, defaultEffort, fast, fastNote }]
 const prettyModel = (id) => {
   if (!id) return "默认";
   if (id.startsWith("codex")) return id.replace(/^codex/, "Codex");
   const m = id.match(/claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?/);
   return m ? `${m[1][0].toUpperCase() + m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : id;
 };
-const fastCapable = (model) => {
-  const row = models?.find((m) => (model ? m.resolved === model || m.value === model : m.value === "default"));
-  return row ? row.fast : /opus/.test(model);
-};
+/** Pool entry for a settings id; a model the CLIs no longer list still shows (marked) instead of vanishing. */
+function modelEntry(id) {
+  id = String(id ?? "claude:");
+  const found = models?.find((m) => m.id === id);
+  if (found) return found;
+  const model = id.replace(/^(claude|codex):/, "");
+  return { id, engine: id.startsWith("codex:") ? "codex" : "claude", model, name: model || "默认", efforts: [], fast: false, unknown: Boolean(models) };
+}
 async function loadAgentSettings() {
   const s = await api("/api/settings");
   agentSettings = s.agent;
-  Object.assign(appSettings, { provider: s.provider, codex: s.codex });
   return s;
 }
+async function loadModels(fresh = false) {
+  models = (await api("/api/models" + (fresh ? "?fresh=1" : ""))).models;
+  return models;
+}
 function roleSummary(role) {
-  if (appSettings.provider === "codex") {
-    const c = appSettings.codex;
-    return `${ROLE_NAMES[role]}：Codex · ${c.model || "默认模型"}${c.effort ? " · " + c.effort : ""}`;
-  }
   const r = agentSettings?.[role];
   if (!r) return "";
-  return `${ROLE_NAMES[role]}：${r.model ? prettyModel(r.model) : "默认模型"}${r.effort ? " · effort " + r.effort : ""}${r.thinking === "disabled" ? " · 不思考" : ""}${r.fast ? " · ↯ fast" : ""}`;
+  const m = modelEntry(r.model);
+  return `${ROLE_NAMES[role]}：${ENGINE_LABEL[m.engine]} · ${m.model ? m.name : "默认模型"}${r.effort ? " · " + r.effort : ""}${r.thinking === "disabled" ? " · 不思考" : ""}${r.fast && (m.fast || !models) ? " · ↯ fast" : ""}`;
 }
-async function renderModelSettings() {
+async function renderModelSettings(fresh = false) {
   const box = $("#model-settings");
   try {
-    if (!agentSettings) await loadAgentSettings();
-    if (!models) models = (await api("/api/models").catch(() => ({ models: null }))).models;
+    await loadAgentSettings();
+    if (!models || fresh) { box.innerHTML = '<p class="help">正在读取 Claude Code 和 Codex 的模型列表…</p>'; await loadModels(fresh); }
   } catch (e) { box.innerHTML = `<p class="help">${esc(e.message)}</p>`; return; }
-  const def = models?.find((m) => m.value === "default");
-  const codex = appSettings.provider === "codex";
-  $("#model-help").textContent = codex
-    ? "当前用 Codex：所有会话共用下面的 Codex 设置。下面的 Claude 设置在切回 Claude Code 后生效。"
-    : "当前用 Claude Code：修改后从下一场面试 / 调研 / 会话开始生效；面试结束进入复盘时自动切换到「复盘」的设置。";
-  const c = appSettings.codex;
-  const codexBox = `<div class="role-box" data-codex>
-      <h3>Codex <span class="help">面试官、复盘、调研和自由会话共用。</span></h3>
-      <div class="role-grid">
-        <label class="field">模型<input type="text" data-c="model" value="${esc(c.model)}" placeholder="默认（跟随 Codex 设置）" spellcheck="false"></label>
-        <label class="field">思考强度<select data-c="effort">${["", "minimal", "low", "medium", "high", "xhigh"].map((v) => `<option value="${v}"${v === c.effort ? " selected" : ""}>${v || "默认"}</option>`).join("")}</select></label>
-      </div>
-      <div class="help">模型留空就用 Codex 自己的默认模型；要指定的话填模型名，例如在 Codex 里 /model 看到的名称。思考强度越高越慢、用量越多。</div>
-    </div>`;
-  box.innerHTML = (codex ? codexBox + '<h3 class="help" style="margin:14px 0 6px">Claude Code（切回 Claude Code 后生效）</h3>' : "") + Object.keys(ROLE_NAMES).map((role) => {
+  const ivEngine = modelEntry(agentSettings.interviewer.model).engine;
+  box.innerHTML = Object.keys(ROLE_NAMES).map((role) => {
     const r = agentSettings[role];
-    const canFast = fastCapable(r.model);
+    const m = modelEntry(r.model);
+    const groups = ["claude", "codex"].map((eng) => {
+      const list = models.filter((x) => x.engine === eng);
+      const off = engineState && !engineState[eng]?.loggedIn ? "（未登录）" : "";
+      return `<optgroup label="${ENGINES[eng].name}${off}">${list.map((x) => `<option value="${esc(x.id)}"${x.id === r.model ? " selected" : ""}>${esc(x.name)}</option>`).join("") || "<option disabled>没有读到模型</option>"}</optgroup>`;
+    }).join("") + (m.unknown ? `<option value="${esc(r.model)}" selected>${esc(m.name)}（当前列表里没有）</option>` : "");
+    const efforts = m.efforts.length ? `<label class="field">思考强度<select data-k="effort"><option value="">默认${m.defaultEffort ? `（${esc(m.defaultEffort)}）` : ""}</option>${m.efforts.map((v) => `<option value="${esc(v)}"${v === r.effort ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : "";
+    const thinking = m.engine === "claude" ? `<label class="field">扩展思考<select data-k="thinking"><option value="">默认（自适应）</option><option value="disabled"${r.thinking === "disabled" ? " selected" : ""}>关闭</option></select></label>` : "";
+    const warn = [
+      engineState && !engineState[m.engine]?.loggedIn ? `需要先登录 ${ENGINES[m.engine].account}（上面「账号与 AI 引擎」）。` : "",
+      role === "review" && m.engine !== ivEngine ? "复盘接着面试的对话进行，必须和面试官用同一个引擎；现在不一致，复盘会继续用面试官的模型。" : "",
+    ].filter(Boolean).map((t) => `<div class="role-warn">${esc(t)}</div>`).join("");
     return `<div class="role-box" data-role="${role}">
-      <h3>${ROLE_NAMES[role]} <span class="help">${ROLE_HELP[role]}</span></h3>
+      <h3>${ROLE_NAMES[role]}<span class="role-engine">${ENGINE_LABEL[m.engine]}</span> <span class="help">${ROLE_HELP[role]}</span></h3>
       <div class="role-grid">
-        <label class="field">模型<select data-k="model">${MODEL_OPTIONS.map(([v, l]) => `<option value="${v}"${v === r.model ? " selected" : ""}>${esc(v === "" && def ? `默认（当前 ${prettyModel(def.resolved)}）` : l)}</option>`).join("")}</select></label>
-        <label class="field">effort<select data-k="effort">${["", "low", "medium", "high", "xhigh", "max"].map((v) => `<option value="${v}"${v === r.effort ? " selected" : ""}>${v || "默认"}</option>`).join("")}</select></label>
-        <label class="field">扩展思考<select data-k="thinking"><option value="">默认（自适应）</option><option value="disabled"${r.thinking === "disabled" ? " selected" : ""}>关闭</option></select></label>
+        <label class="field">模型<select data-k="model">${groups}</select></label>
+        ${efforts}${thinking}
       </div>
-      <div class="help">effort：思考和回答的仔细程度，越高越慢、用量越多。扩展思考：关闭后回复更快，但复杂任务的质量可能下降。</div>
-      ${role === "prep" ? `<label class="field" style="max-width:200px">最多轮数<input type="number" data-k="maxTurns" min="1" max="200" value="${r.maxTurns ?? ""}" placeholder="不限"></label><div class="help">一次调研最多调用工具多少轮（搜索、读网页、写文件各算一轮），留空不限。</div>` : ""}
-      <label class="fast-row"><input type="checkbox" data-k="fast"${r.fast && canFast ? " checked" : ""}${canFast ? "" : " disabled"}>
-        <span>fast mode <span class="help">${canFast ? "用 Opus 但输出更快（约 2.5 倍）。订阅用户从 usage credits 扣费，费用更高。" : "只有 Opus 5.5 / 5 / 4.8 支持，先把模型改成 Opus。"}</span></span></label>
+      ${warn}
+      ${role === "prep" && m.engine === "claude" ? `<label class="field" style="max-width:200px">最多轮数<input type="number" data-k="maxTurns" min="1" max="200" value="${r.maxTurns ?? ""}" placeholder="不限"></label><div class="help">一次调研最多调用工具多少轮（搜索、读网页、写文件各算一轮），留空不限。</div>` : ""}
+      <label class="fast-row"><input type="checkbox" data-k="fast"${r.fast && m.fast ? " checked" : ""}${m.fast ? "" : " disabled"}>
+        <span>fast mode <span class="help">${m.fast ? esc(m.fastNote || "输出更快，用量更多。") : "这个模型不支持 fast mode。"}</span></span></label>
     </div>`;
-  }).join("") + (models ? "" : '<p class="help">没能从 Claude Code 读取模型列表，fast mode 按“只有 Opus 支持”判断。</p>') + (codex ? "" : codexBox);
-  box.querySelectorAll("[data-c]").forEach((el) => (el.onchange = async () => {
-    try {
-      const saved = await api("/api/settings", { codex: { [el.dataset.c]: el.value } });
-      Object.assign(appSettings, { codex: saved.codex });
-      renderModelLines();
-    } catch (e) { toast("保存失败：" + e.message); }
-  }));
+  }).join("") + '<p class="help">思考强度越高越仔细，也越慢、用量越多。扩展思考只有 Claude 有，关闭后回复更快。fast mode 会多消耗用量。</p>';
   box.querySelectorAll("[data-role] [data-k]").forEach((el) => (el.onchange = async () => {
-    const role = el.closest("[data-role]")?.dataset.role;
-    if (!role) return;
+    const role = el.closest("[data-role]").dataset.role;
     const k = el.dataset.k;
     const v = el.type === "checkbox" ? el.checked : k === "maxTurns" ? (el.value ? Number(el.value) : null) : el.value;
     const patch = { [k]: v };
-    if (k === "model" && !fastCapable(v)) patch.fast = false;
+    if (k === "model") {
+      const next = modelEntry(v);
+      if (!next.fast) patch.fast = false;
+      if (!next.efforts.includes(agentSettings[role].effort)) patch.effort = "";
+      if (next.engine !== "claude") patch.thinking = "";
+    }
     try {
       agentSettings = (await api("/api/settings", { agent: { [role]: patch } })).agent;
       renderModelSettings();
       renderModelLines();
+      renderEngines();
     } catch (e) { toast("保存失败：" + e.message); }
   }));
 }
+$("#models-refresh").onclick = async () => {
+  const b = $("#models-refresh");
+  b.disabled = true;
+  await renderModelSettings(true);
+  b.disabled = false;
+  if (models) toast(`模型列表已更新：Claude ${models.filter((m) => m.engine === "claude").length} 个，Codex ${models.filter((m) => m.engine === "codex").length} 个`);
+};
 function renderModelLines() {
   $("#iv-models").textContent = [roleSummary("interviewer"), roleSummary("review")].join("　");
   $("#prep-models").textContent = roleSummary("prep");
 }
-$("#btn-settings").addEventListener("click", renderModelSettings);
 $("#btn-shutdown").onclick = async () => {
   if (!confirm("退出本地服务？进行中的面试会结束。之后从开始菜单的 Hanaseru 重新打开。")) return;
   await api("/api/shutdown", {}).catch(() => {});
-  $("#settings").close();
   document.body.insertAdjacentHTML("beforeend", '<div class="overlay"><div><h2 lang="ja">またね</h2><p class="muted">服务已退出，可以关闭这个页面了。</p></div></div>');
 };
 
 // ---------- AI engines (Claude Code / Codex) and their logins ----------
 const ENGINES = {
-  claude: { name: "Claude Code", account: "Claude 账号", help: "用 Claude 订阅（Pro / Max）登录。默认推荐：面试官 Sonnet、复盘 Opus。" },
-  codex: { name: "Codex", account: "ChatGPT 账号", help: "用 ChatGPT 订阅（Plus / Pro 等）登录。模型和思考强度在下面的「模型」里设置。" },
+  claude: { name: "Claude Code", account: "Claude 账号", help: "用 Claude 订阅（Pro / Max）登录。" },
+  codex: { name: "Codex", account: "ChatGPT 账号", help: "用 ChatGPT 订阅（Plus / Pro 等）登录。" },
 };
 let engineState = null;
 let loginPoll = 0;
@@ -1429,35 +1481,33 @@ async function loadEngines(fresh = false) {
   renderEngineBanner();
   return engineState;
 }
+/** Engines the current model choices start sessions on (the review rides on the interview's session). */
+const usedEngines = () => [...new Set(["interviewer", "prep", "study"].map((r) => modelEntry(agentSettings?.[r]?.model).engine))];
 function renderEngineBanner() {
-  const e = engineState?.[engineState.active];
   const el = $("#engine-banner");
-  el.hidden = !engineState || Boolean(e?.loggedIn);
+  const missing = engineState && agentSettings ? usedEngines().filter((e) => !engineState[e]?.loggedIn) : [];
+  el.hidden = !missing.length;
   if (el.hidden) return;
-  const name = ENGINES[engineState.active].name;
-  el.innerHTML = `<span><b>还没有连接 AI。</b>面试、调研和自由会话需要先登录 ${esc(ENGINES[engineState.active].account)}（当前选择：${esc(name)}）。复习卡片不需要登录。</span>
+  el.innerHTML = `<span><b>还没有连接 AI。</b>面试、调研和自由会话现在设置的是 ${missing.map((e) => ENGINES[e].name).join("、")} 的模型，需要先登录 ${missing.map((e) => ENGINES[e].account).join("、")}。复习卡片不需要登录。</span>
     <button class="btn primary" type="button" id="banner-login">去登录</button>`;
-  $("#banner-login").onclick = () => openEngineSettings();
+  $("#banner-login").onclick = openEngineSettings;
 }
-function openEngineSettings() {
-  if (!$("#settings").open) $("#btn-settings").click();
-  setTimeout(() => $("#engines-title").scrollIntoView({ block: "start" }), 50);
-}
+function openEngineSettings() { location.hash = "#settings/account"; }
 async function renderEngines() {
   const box = $("#engines");
   try { await loadEngines(true); } catch (e) { box.innerHTML = `<p class="help">${esc(e.message)}</p>`; return; }
+  const used = agentSettings ? usedEngines() : [];
   box.innerHTML = Object.entries(ENGINES).map(([id, meta]) => {
     const st = engineState[id];
-    const active = engineState.active === id;
     const state = !st.installed ? ["bad", "未安装（运行 npm install）"] : st.loggedIn ? ["ok", `已登录${st.account ? " · " + st.account : st.method ? " · " + st.method : ""}`] : ["bad", "未登录"];
     const login = st.login?.running ? `<div class="login-box">
         <div>已在浏览器打开 ${esc(meta.account)} 的登录页面，登录完成后这里会自动更新。${st.login.url ? `没有自动打开的话：<a href="${esc(st.login.url)}" target="_blank" rel="noopener">点这里打开登录页面</a>` : "正在等待登录链接…"}</div>
         <div class="code-row"><input type="text" placeholder="如果网页显示了一段代码，粘贴到这里" data-code="${id}"><button class="btn" type="button" data-send-code="${id}">提交</button></div>
         <div><button class="link-btn" type="button" data-cancel="${id}">取消登录</button></div>
       </div>` : st.login && st.login.ok === false && !st.loggedIn ? `<div class="login-box">登录没有完成。可以再试一次${st.login.output ? `：<br><small>${esc(st.login.output.trim().split("\n").slice(-2).join(" "))}</small>` : "。"}</div>` : "";
-    return `<div class="engine${active ? " active" : ""}">
+    return `<div class="engine${used.includes(id) ? " used" : ""}">
       <div class="engine-head">
-        <label><input type="radio" name="engine" value="${id}"${active ? " checked" : ""}> ${esc(meta.name)}${st.version ? ` <small class="muted">${esc(st.version)}</small>` : ""}</label>
+        <span class="engine-name">${esc(meta.name)}${st.version ? ` <small class="muted">${esc(st.version)}</small>` : ""}${used.includes(id) ? '<span class="role-engine">正在使用</span>' : ""}</span>
         <span class="engine-state ${state[0]}">${esc(state[1])}</span>
       </div>
       <p class="help">${esc(meta.help)}</p>
@@ -1468,42 +1518,9 @@ async function renderEngines() {
       ${login}
     </div>`;
   }).join("");
-  if (Object.values(engineState).some((v) => v?.login?.running)) { clearTimeout(loginPoll); loginPoll = setTimeout(renderEngines, 2000); }
+  clearTimeout(loginPoll);
+  if (Object.values(engineState).some((v) => v?.login?.running)) loginPoll = setTimeout(renderEngines, 2000);
 }
-$("#engines").addEventListener("change", async (e) => {
-  if (e.target.name !== "engine") return;
-  try {
-    const s = await api("/api/settings", { provider: e.target.value });
-    Object.assign(appSettings, s);
-    agentSettings = s.agent;
-    await renderEngines();
-    renderModelSettings();
-    renderModelLines();
-  } catch (err) { toast("保存失败：" + err.message); }
-});
-$("#engines").addEventListener("click", async (e) => {
-  const t = e.target.closest("button");
-  if (!t) return;
-  const provider = t.dataset.login ?? t.dataset.logout ?? t.dataset.sendCode ?? t.dataset.cancel;
-  if (!provider) return;
-  t.disabled = true;
-  try {
-    if (t.dataset.login) {
-      const login = await api("/api/providers/login", { provider });
-      if (login?.url) window.open(login.url, "_blank", "noopener");
-    } else if (t.dataset.logout) {
-      if (!confirm(`退出 ${ENGINES[provider].name} 的登录？其他用这个账号的程序（例如 ${ENGINES[provider].name} 本身）也会一起退出。`)) { t.disabled = false; return; }
-      await api("/api/providers/logout", { provider });
-    } else if (t.dataset.sendCode) {
-      await api("/api/providers/login/code", { provider, code: $(`[data-code="${provider}"]`).value });
-    } else await api("/api/providers/login/cancel", { provider });
-  } catch (err) { toast(err.message); }
-  const wasLoggedIn = engineState?.[provider]?.loggedIn;
-  await renderEngines();
-  if (!wasLoggedIn && engineState?.[provider]?.loggedIn) toast(`${ENGINES[provider].name} 已登录`);
-});
-$("#btn-settings").addEventListener("click", renderEngines);
-$("#settings").addEventListener("close", () => clearTimeout(loginPoll));
 /** A start request failed because the engine isn't logged in → open the login section. */
 function handleStartError(e) {
   toast(e.message);
@@ -1524,6 +1541,7 @@ async function renderInterviewSetup() {
   $("#company-list").innerHTML = [...companies.targets.map((t) => `<option value="${esc(t.name)}">${esc(t.role)}</option>`), ...companies.prepped.map((p) => `<option value="${esc(p)}">已调研</option>`)].join("");
   $("#prepped").textContent = companies.prepped.length ? "已调研：" + companies.prepped.join("、") : "";
   renderModelLines();
+  if (!models) loadModels().then(renderModelLines).catch(() => {}); // names instead of aliases once the pool is known
 }
 
 async function startAgent(body) {
@@ -1714,13 +1732,17 @@ if (!Recognition) {
 async function fillMics() {
   const sel = $("#set-mic");
   const devices = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])) ?? [];
-  const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications");
-  const named = mics.some((d) => d.label);
-  sel.innerHTML = '<option value="">系统默认</option>' + mics.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || `麦克风 ${i + 1}`)}</option>`).join("");
+  const inputs = devices.filter((d) => d.kind === "audioinput");
+  // Without mic permission the browser hides names (and usually lists one anonymous placeholder).
+  const named = inputs.some((d) => d.label);
+  const mics = inputs.filter((d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications");
+  const def = inputs.find((d) => d.deviceId === "default")?.label.replace(/^(Default|默认)\s*-\s*/i, "");
+  sel.innerHTML = `<option value="">系统默认${def ? `（${esc(def)}）` : ""}</option>` + mics.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || `麦克风 ${i + 1}`)}</option>`).join("");
   sel.value = mics.some((d) => d.deviceId === settings.mic) ? settings.mic : "";
+  $("#mic-perm").hidden = named || !navigator.mediaDevices;
   $("#mic-hint").textContent = !Recognition ? "此浏览器不支持语音识别，请用 Chrome 或 Edge"
-    : !named ? "点「测试麦克风」允许使用麦克风后，会显示设备名称"
-    : "如果识别时用的不是这个设备，请在 Windows「声音设置」里把它设为默认输入设备";
+    : !named ? "还没有麦克风权限，看不到设备名称"
+    : `找到 ${mics.length} 个输入设备。识别没用选中的设备时，在 Windows「声音设置」里把它设为默认输入设备。`;
 }
 const micTest = { stream: null, ctx: null, raf: 0, rec: null, timer: 0 };
 function stopMicTest() {
@@ -1763,8 +1785,15 @@ $("#mic-test").onclick = async () => {
   micTest.timer = setTimeout(stopMicTest, 15000);
 };
 $("#set-mic").onchange = (e) => { stopMicTest(); setSetting("mic", e.target.value); };
-$("#settings").addEventListener("close", stopMicTest);
-$("#btn-settings").addEventListener("click", fillMics);
+// Device names appear once the browser has mic permission; plugging a device in or out refreshes the list.
+$("#mic-perm-btn").onclick = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+  } catch (e) { toast(e.name === "NotAllowedError" ? "浏览器拒绝了麦克风权限：点地址栏左侧的图标允许麦克风。" : "打不开麦克风：" + e.message); }
+  fillMics();
+};
+navigator.mediaDevices?.addEventListener?.("devicechange", () => { if (!$("#view-settings").hidden) fillMics(); });
 
 // ---------- free study (Agent SDK session on the server's "study" channel) ----------
 const st = { session: null, messages: [], nodes: new Map(), es: null };
@@ -1887,13 +1916,30 @@ $("#st-msgs").addEventListener("click", async (e) => {
 });
 
 // ---------- routing & keyboard ----------
-const VIEWS = ["interview", "review", "study", "cards", "reviews"];
+const VIEWS = ["interview", "review", "study", "cards", "reviews", "settings"];
+let currentView = null;
+async function renderSettingsPage(section) {
+  const sameSection = currentView === "settings";
+  document.querySelectorAll(".settings-nav a").forEach((a) => a.setAttribute("aria-current", String(a.getAttribute("href") === "#settings/" + (section || "account"))));
+  const target = section && document.getElementById("set-" + section);
+  if (sameSection) { if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  applySettings();
+  fillVoices();
+  fillMics();
+  await renderEngines();
+  if (target) target.scrollIntoView({ block: "start" }); else window.scrollTo({ top: 0 });
+  await renderModelSettings();
+}
 async function route() {
   const [tab, ...rest] = (location.hash.slice(1) || (iv.session && iv.session.state !== "closed" ? "interview" : "review")).split("/");
   const view = VIEWS.includes(tab) ? tab : "review";
+  if (currentView === "settings" && view !== "settings") { stopMicTest(); clearTimeout(loginPoll); }
   for (const v of VIEWS) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  $("#btn-settings").setAttribute("aria-pressed", String(view === "settings"));
   try {
+    if (view === "settings") { await renderSettingsPage(rest[0]); currentView = view; return; }
+    currentView = view;
     if (view === "interview") { connectEvents(); renderChat(true); }
     else if (view === "study") { studyConnect(); studyRender(true); }
     else if (view === "review") { if (rv.view === "setup") await renderSetup(); }
@@ -1924,7 +1970,7 @@ document.addEventListener("keydown", (e) => {
 
 applySettings();
 refreshStats();
-loadEngines().catch(() => {}); // shows the "connect an AI" banner for a fresh install
+loadAgentSettings().then(() => loadEngines()).catch(() => {}); // shows the "connect an AI" banner for a fresh install
 // Know about a running interview before the first route, so a refresh lands back in it.
 api("/api/agent").then((d) => { iv.session = d.session; iv.messages = d.messages; }).catch(() => {}).finally(() => { connectEvents(); route(); });
 </script>
