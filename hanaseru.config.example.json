@@ -1,0 +1,17 @@
+{
+  "learner": {
+    "level": "JLPT N1. Daily conversation is fine; gets stuck on less common vocabulary and complex expressions.",
+    "nativeLanguage": "zh-CN",
+    "explainIn": "zh-CN"
+  },
+  "profile": {
+    "cv": ["C:/path/to/履歴書.md"],
+    "notes": ["C:/path/to/job-search-notes.md"],
+    "applications": "C:/path/to/applications/*応募回答*.md",
+    "targets": "C:/path/to/target-companies.md"
+  },
+  "interview": {
+    "defaultMinutes": 45,
+    "mode": "assist"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "hanaseru",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "AI mock interviews in Japanese that turn every answer you could not say into a flashcard.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "cards": "node scripts/cards.mjs",
+    "session": "node scripts/session.mjs",
+    "furigana": "node scripts/furigana.mjs",
+    "import-decks": "node scripts/cards.mjs import decks/business-ja.json --source deck:business-ja",
+    "export-anki": "node scripts/cards.mjs export-anki"
+  },
+  "dependencies": {
+    "kuroshiro": "^1.2.0",
+    "kuroshiro-analyzer-kuromoji": "^1.1.0",
+    "ts-fsrs": "^5.4.2"
+  }
+}
