@@ -54,17 +54,17 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 
 - **面试**
   - 选公司（列出 targets 文件里的公司和已调研的公司）、时长（30–60 分钟）、模式（assist 卡住时给一行提示 / strict 不提示），开始后面试官用日语提问。
-  - 点 🎤 用日语说话（浏览器语音识别，Chrome / Edge），文字会填进输入框，确认后再发送。想不起来的词直接说中文或在句子里打 `？`，复盘时这些地方会优先变成卡片。
+  - 点 🎤 用日语说话，文字会填进输入框，确认后再发送。默认用浏览器的语音识别（Chrome / Edge）；日语里常夹中文、英文的话，在设置里换成本机 Whisper 或 OpenAI（见下面的「语音识别」）。想不起来的词直接说中文或在句子里打 `？`，复盘时这些地方会优先变成卡片。
   - 面试官的话带注音（右上角「ふりがな」开关），「朗读」开关会自动朗读面试官的日语。
   - 计时条显示已用时间、剩余时间和当前阶段。
   - 「中断」提前结束，AI 会自动复盘；复盘写好后出现「查看复盘」的链接，新卡片也会加入「复习」。
   - 刷新页面或断网重连都会回到同一场面试（服务在运行就不会丢）。
 - **调研公司**（同一页）：联网搜集面试情报，存到 `data/companies/<slug>.md`，面试时用来出题。
-- **会话**（自由会话）：不面试也能和 AI 聊。用中文提问单词、文法、敬语、近义词区别、“某句话怎么说”，AI 讲解后把知识点做成卡片（每张都带例句，已经在卡片库里的词会跳过）；也可以直接用日语聊天练口语，说得不自然时 AI 会给出更自然的说法并做成卡。卡片直接显示在对话里，不想要可以当场删掉。🎤 语音输入，「日 / 中」切换识别语言。和面试是两个独立的会话，可以同时进行。
+- **会话**（自由会话）：不面试也能和 AI 聊。用中文提问单词、文法、敬语、近义词区别、“某句话怎么说”，AI 讲解后把知识点做成卡片（每张都带例句，已经在卡片库里的词会跳过）；也可以直接用日语聊天练口语，说得不自然时 AI 会给出更自然的说法并做成卡。卡片直接显示在对话里，不想要可以当场删掉。🎤 语音输入，「日 / 中」切换识别语言（用 Whisper / OpenAI 时是“主要说的语言”，夹杂的其他语言也会识别）。和面试是两个独立的会话，可以同时进行。
 - **复习**：正面是中文提示，先**开口说出**日语，再翻面看带注音的答案、例句和说明，按记得的程度评分（FSRS 调度）。可以按来源（面试 / 卡组）、类型、标签选范围。
 - **卡组**：按来源、类型、标签、状态筛选，搜索日语、读音、中文或例句。
 - **复盘**：浏览 `data/interviews/` 下每场面试的 `review.md`（带注音）。
-- **麦克风**：设置里可以选输入设备，「测试麦克风」会显示音量和识别出的文字。浏览器的语音识别一次只能识别一种语言；支持指定设备的 Chrome / Edge 会用选中的设备，否则用 Windows 的默认输入设备。
+- **麦克风**：设置里可以选输入设备和语音识别引擎，「测试麦克风」会显示音量，并用所选引擎识别一句话。浏览器引擎下，支持指定设备的 Chrome / Edge 会用选中的设备，否则用 Windows 的默认输入设备；Whisper / OpenAI 录音时直接用选中的设备。
 - 🔊 用浏览器的日语语音朗读，速度和语音在设置里调。没有日语语音时，在 Windows「设置 → 时间和语言 → 语音」里添加日语。
 - 支持亮色 / 暗色（跟随系统或手动切换）和手机宽度。
 
@@ -77,6 +77,31 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 | `R` / `E` | 朗读答案 / 朗读例句 |
 | `F` | 注音开关 |
 | `Z` | 撤销上一次评分 |
+
+### 语音识别
+
+浏览器自带的语音识别一次只能识别一种语言：日语里夹的中文词会被硬转成假名或直接丢掉。设置页 → 语音输入 → 「语音识别引擎」可以换成能识别中日英混说的引擎：
+
+| 引擎 | 优点 | 缺点 / 费用 |
+|---|---|---|
+| 浏览器（默认） | 免费，边说边出字，不用安装 | 一次只能一种语言；声音发到 Google / 微软在线识别 |
+| 本机 Whisper | 免费，录音不出本机，中日英混说可以识别 | 说完才出字：8 核 CPU（Ryzen 7 9700X）上 10 秒的话约 4–5 秒，1 分钟约 15 秒；需要下载约 560 MB，运行时占约 1 GB 内存（10 分钟不用自动释放） |
+| OpenAI | 混说的效果最好，不占本机算力 | 录音上传到 OpenAI；需要自己的 API key，按录音时长计费：`gpt-transcribe` 约 $0.0045/分钟（默认，可以指定日中英三种语言）、`gpt-4o-transcribe` / `whisper-1` $0.006、`gpt-4o-mini-transcribe` $0.003。一场 45 分钟面试自己说话约 15–20 分钟 ≈ $0.1 |
+
+用 Whisper / OpenAI 时，点 🎤 开始录音（显示时长和音量），说完再点一次，识别结果填进输入框，确认后再发送；一次最长 3 分钟。识别时会带上“日语为主、夹中文和英文技术词”的提示（会话页切到「中」时是“中文为主”）——没有这个提示，Whisper 会把日语回答里的中文部分直接丢掉。
+
+**安装本机 Whisper**（[whisper.cpp](https://github.com/ggml-org/whisper.cpp)）：
+
+```bash
+npm run whisper-setup                      # Windows x64：whisper.cpp CPU 版（GitHub 官方发布，约 9 MB）+ 模型 large-v3-turbo-q5_0（Hugging Face ggerganov/whisper.cpp，约 550 MB）
+npm run whisper-setup -- --model small     # 另一个模型（small 约 470 MB，快约 2 倍，但中文词常被写成片假名）
+```
+
+都下载到 `data/whisper/`。其他系统自己编译 whisper.cpp（或 `brew install whisper-cpp`），在 `hanaseru.config.json` 的 `web.asr.whisper.server` 写上 `whisper-server` 的路径，再运行 `npm run whisper-setup -- --model-only` 下载模型。Web 服务在第一次识别时启动 `whisper-server`（只监听 127.0.0.1 的随机端口），10 分钟不用或退出服务时停止。
+
+**OpenAI API key**：在设置里填（保存在 `data/secrets.json`），或者设环境变量 `OPENAI_API_KEY`，都不会进入 git。
+
+可选配置（`hanaseru.config.json` 的 `web.asr`）：`engine`（默认引擎）、`keywords`（常说的专有名词，例如公司名、技术名，会加进提示）、`prompt.ja` / `prompt.zh`（替换内置提示）、`whisper.threads`、`whisper.model`、`openai.model`。
 
 ### 设置页
 
@@ -119,7 +144,7 @@ Codex：直接说「面试 SEGA 45分钟」「练卡片」即可，`AGENTS.md` �
 - 导出到 Anki：`npm run export-anki` → `data/hanaseru-anki.tsv`
 
 ## 隐私
-`data/`（面试记录、卡片、设置）和 `hanaseru.config.json` 已在 `.gitignore` 中，个人信息不会进入仓库。
+`data/`（面试记录、卡片、设置、OpenAI API key、Whisper 模型）和 `hanaseru.config.json` 已在 `.gitignore` 中，个人信息不会进入仓库。
 
 ## License
 

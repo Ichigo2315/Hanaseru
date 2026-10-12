@@ -46,6 +46,12 @@
         "thinking": "",
         "fast": false
       }
+    },
+    "asr": {
+      "engine": "browser",
+      "keywords": ["Kubernetes", "TypeScript"],
+      "whisper": { "model": "large-v3-turbo-q5_0", "threads": null },
+      "openai": { "model": "gpt-transcribe" }
     }
   }
 }

@@ -25,6 +25,8 @@
 //   GET  /api/providers                         Claude Code / Codex: installed, version, logged in, login in progress
 //   POST /api/providers/login { provider }      start the CLI's browser sign-in, returns its URL
 //   POST /api/providers/login/code { provider, code } · /login/cancel { provider } · /logout { provider }
+//   GET  /api/asr · POST /api/asr { engine, whisper: { model }, openai: { model, apiKey } } · POST /api/asr/warm
+//   POST /api/transcribe?lang=ja|zh&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
 //   POST /api/shutdown
 import fs from "node:fs";
 import http from "node:http";
@@ -33,6 +35,7 @@ import { AgentSession, listCompanies } from "./lib/agent.mjs";
 import { engineOf, modelPool } from "./lib/models.mjs";
 import { CodexSession } from "./lib/codex.mjs";
 import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
+import { MAX_BYTES, asrStatus, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
 import { KIND_ROLE, loadSettings, saveSettings } from "./lib/settings.mjs";
@@ -130,6 +133,19 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+async function readAudio(req) {
+  if (!/^audio\/wav\b/.test(req.headers["content-type"] ?? "")) throw Object.assign(new Error("body must be audio/wav"), { status: 415 });
+  if (Number(req.headers["content-length"]) > MAX_BYTES) throw Object.assign(new Error("录音太长"), { status: 413 });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BYTES) throw Object.assign(new Error("录音太长"), { status: 413 });
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function route(req, url) {
   const q = url.searchParams;
   const p = url.pathname;
@@ -162,6 +178,7 @@ async function route(req, url) {
     if (p === "/api/settings") return { ...loadSettings(), defaultMinutes: loadConfig().interview?.defaultMinutes ?? 45, defaultMode: loadConfig().interview?.mode ?? "assist" };
     if (p === "/api/models") return { models: await modelPool({ fresh: q.get("fresh") === "1" }) };
     if (p === "/api/providers") return providerStatus({ fresh: q.get("fresh") === "1" });
+    if (p === "/api/asr") return asrStatus();
   }
   if (req.method === "POST") {
     // Only same-origin pages may write (blocks other sites from posting to localhost).
@@ -198,6 +215,13 @@ async function route(req, url) {
       if (pm[1] === "login/code") return sendLoginCode(body.provider, body.code ?? "");
       if (pm[1] === "login/cancel") return cancelLogin(body.provider);
       return logout(body.provider);
+    }
+    if (p === "/api/asr") return saveAsrSettings(await readBody(req));
+    if (p === "/api/asr/warm") return { ok: warmWhisper() };
+    if (p === "/api/transcribe") {
+      // Audio is only taken from this app's own page: the Origin must be present and ours.
+      if (origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
+      return transcribe(await readAudio(req), { lang: q.get("lang"), engine: q.get("engine") });
     }
     if (p === "/api/shutdown") {
       setTimeout(shutdown, 100);
@@ -266,6 +290,7 @@ function events(req, res, ch) {
 
 function shutdown() {
   for (const s of Object.values(sessions)) s?.close();
+  stopWhisper();
   console.log("Hanaseru: shutting down");
   server.close();
   setTimeout(() => process.exit(0), 300);

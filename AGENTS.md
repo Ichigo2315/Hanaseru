@@ -38,6 +38,8 @@ scripts/
   lib/models.mjs      统一模型池：从 Claude Code 和 Codex 实时读取可用模型、思考强度和 fast mode 支持
   lib/codex.mjs       用 Codex SDK 跑同样的会话（没有斜杠命令：改为“按 workflows/<x>.md 执行”；计时信息附在每条用户消息前）
   lib/providers.mjs   Claude Code / Codex 的安装和登录状态、浏览器登录、退出登录
+  lib/asr.mjs         Web 语音输入的识别引擎（本机 whisper.cpp / OpenAI），/api/transcribe 用
+  whisper-setup.mjs   下载 whisper.cpp 和模型到 data/whisper/（`npm run whisper-setup`）
 web/index.html        Web 界面（单文件，原生 JS）
 launcher/start-web.ps1 开始菜单快捷方式：后台启动服务并打开浏览器
 data/                 个人数据，已 gitignore
@@ -45,6 +47,8 @@ data/                 个人数据，已 gitignore
   active-session.json 进行中的面试（存在时 hook 会注入时间）
   interviews/<id>/    transcript.md、review.src.md、review.md、cards.json
   companies/<slug>.md /prep 的调研结果
+  asr.json、secrets.json  语音识别引擎设置、OpenAI API key
+  whisper/            本机 Whisper 的程序和模型
 ```
 
 ## 约定
