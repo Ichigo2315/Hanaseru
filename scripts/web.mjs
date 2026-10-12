@@ -33,6 +33,7 @@
 //   POST /api/providers/login/code { provider, code } · /login/cancel { provider } · /logout { provider }
 //   GET  /api/asr · POST /api/asr { engine, whisper: { model }, openai: { model, apiKey } } · POST /api/asr/warm
 //   POST /api/transcribe?lang=ja|zh|mix&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
+//   POST /api/transcribe/compare?lang=ja|zh|mix  same body → { seconds, lang, gpu, current, results: [{ engine, model, text, elapsed, load } | { engine, model, error }] }
 //   POST /api/restart                           start a fresh server process on the same port, then exit
 //   POST /api/shutdown
 import { spawn } from "node:child_process";
@@ -44,7 +45,7 @@ import { engineOf, modelPool } from "./lib/models.mjs";
 import { CodexSession } from "./lib/codex.mjs";
 import { deleteConversation, listConversations, loadConversation, trackConversation } from "./lib/history.mjs";
 import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
-import { MAX_BYTES, asrStatus, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
+import { MAX_BYTES, asrStatus, compareTranscribe, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
 import { KIND_ROLE, ROLES, loadSettings, saveSettings } from "./lib/settings.mjs";
@@ -265,6 +266,10 @@ async function route(req, url) {
       // Audio is only taken from this app's own page: the Origin must be present and ours.
       if (origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
       return transcribe(await readAudio(req), { lang: q.get("lang"), engine: q.get("engine") });
+    }
+    if (p === "/api/transcribe/compare") {
+      if (origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
+      return compareTranscribe(await readAudio(req), { lang: q.get("lang") });
     }
     if (p === "/api/restart") {
       setTimeout(restart, 100);

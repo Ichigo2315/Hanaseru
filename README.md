@@ -98,8 +98,11 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 
 ```bash
 npm run whisper-setup                      # Windows x64：whisper.cpp CPU 版（GitHub 官方发布，约 9 MB）+ 模型 large-v3-turbo-q5_0（Hugging Face ggerganov/whisper.cpp，约 550 MB）
+npm run whisper-setup -- --model large-v3  # 最准的模型（约 3.1 GB）；有 GPU 时推荐，一句话约 0.3–1 秒
 npm run whisper-setup -- --model small     # 另一个模型（small 约 470 MB，快约 2 倍，但中文词常被写成片假名）
 ```
+
+**对比识别**：设置 → 语音输入 → 「对比识别」录一句话（最长 30 秒），用每个已下载的 Whisper 模型（设置了 OpenAI key 时也用 OpenAI）各识别一次，并排显示结果和用时，点「用这个」切换。用自己的声音挑最准的模型。
 
 都下载到 `data/whisper/`。其他系统自己编译 whisper.cpp（或 `brew install whisper-cpp`），在 `hanaseru.config.json` 的 `web.asr.whisper.server` 写上 `whisper-server` 的路径，再运行 `npm run whisper-setup -- --model-only` 下载模型。Web 服务在第一次识别时启动 `whisper-server`（只监听 127.0.0.1 的随机端口），10 分钟不用或退出服务时停止。
 

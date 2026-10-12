@@ -205,13 +205,14 @@ const whisper = {
 process.on("exit", () => whisper.child?.kill());
 
 let queue = Promise.resolve(); // whisper-server handles one request at a time anyway
-async function transcribeWhisper(wav, lang, prompt) {
+async function transcribeWhisper(wav, lang, prompt, model = pickModel(loadAsrSettings().whisper.model)) {
   const bin = findServer();
   if (!bin) throw Object.assign(new Error("还没有安装本机 Whisper：在仓库目录运行 npm run whisper-setup"), { status: 409 });
-  const model = pickModel(loadAsrSettings().whisper.model);
   if (!model) throw Object.assign(new Error("没有找到 Whisper 模型：运行 npm run whisper-setup 下载"), { status: 409 });
   const run = queue.then(async () => {
+    const t = Date.now();
     await whisper.ensure(bin, model);
+    const load = (Date.now() - t) / 1000;
     whisper.touch();
     const fd = new FormData();
     fd.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
@@ -222,7 +223,7 @@ async function transcribeWhisper(wav, lang, prompt) {
     const res = await fetch(`${whisper.url}/inference`, { method: "POST", body: fd });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) throw new Error("Whisper 识别失败：" + (data.error ?? res.statusText));
-    return { text: String(data.text ?? ""), model: model.name, lang, score: confidence(data.segments) };
+    return { text: String(data.text ?? ""), model: model.name, lang, score: confidence(data.segments), load };
   });
   queue = run.catch(() => {});
   return run;
@@ -241,11 +242,11 @@ function confidence(segments = []) {
 }
 
 /** Decode as Japanese and as Chinese, keep the more confident one. */
-async function transcribeWhisperMix(wav) {
-  const ja = await transcribeWhisper(wav, "ja", promptFor("ja"));
-  const zh = await transcribeWhisper(wav, "zh", promptFor("zh"));
+async function transcribeWhisperMix(wav, model) {
+  const ja = await transcribeWhisper(wav, "ja", promptFor("ja"), model);
+  const zh = await transcribeWhisper(wav, "zh", promptFor("zh"), model);
   const best = zh.score > ja.score ? zh : ja;
-  return { ...best, mix: { ja: ja.score, zh: zh.score } };
+  return { ...best, load: ja.load + zh.load, mix: { ja: ja.score, zh: zh.score } };
 }
 
 export const stopWhisper = () => whisper.stop();
@@ -307,6 +308,35 @@ export async function transcribe(wav, { lang = "ja", engine } = {}) {
     : lang === "mix" ? await transcribeWhisperMix(wav)
     : await transcribeWhisper(wav, lang, promptFor(lang));
   return { ...out, text: tidy(out.text), engine, seconds: Math.round(seconds * 10) / 10, elapsed: Math.round((Date.now() - t) / 100) / 10 };
+}
+
+/** The same recording through every installed Whisper model, plus OpenAI when a key is set, so the user can
+ *  pick the most accurate one for their own voice. One at a time: switching models restarts whisper-server
+ *  (its load time is reported apart from the decoding time). Afterwards the chosen model is loaded again. */
+export async function compareTranscribe(wav, { lang = "ja" } = {}) {
+  const seconds = wavSeconds(wav);
+  if (seconds > 31) throw Object.assign(new Error("对比识别最多 30 秒"), { status: 413 });
+  if (seconds < 0.3) throw Object.assign(new Error("录音太短"), { status: 400 });
+  lang = LANGS.includes(lang) ? lang : "ja";
+  const results = [];
+  const timed = async (engine, name, fn) => {
+    const t = Date.now();
+    try {
+      const out = await fn();
+      const elapsed = (Date.now() - t) / 1000 - (out.load ?? 0);
+      results.push({ engine, model: name, text: tidy(out.text), elapsed: Math.round(elapsed * 100) / 100, load: out.load ? Math.round(out.load * 10) / 10 : 0 });
+    } catch (e) { results.push({ engine, model: name, error: e.message }); }
+  };
+  if (findServer()) {
+    for (const model of whisperModels()) {
+      await timed("whisper", model.name, () => (lang === "mix" ? transcribeWhisperMix(wav, model) : transcribeWhisper(wav, lang, promptFor(lang), model)));
+    }
+    warmWhisper();
+  }
+  if (openaiKey()) await timed("openai", loadAsrSettings().openai.model, () => transcribeOpenAI(wav, lang, promptFor(lang)));
+  const s = loadAsrSettings();
+  const current = s.engine === "openai" ? s.openai.model : s.engine === "whisper" ? pickModel(s.whisper.model)?.name : null;
+  return { seconds: Math.round(seconds * 10) / 10, lang, gpu: isGpuBuild(findServer()), current, results };
 }
 
 // Whisper's classic hallucinations on silence or noise (subtitle credits from its training data).

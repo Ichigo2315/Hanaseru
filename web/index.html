@@ -438,6 +438,20 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .mic-test-text { grid-column: 1 / -1; font-size: 13px; color: var(--muted); min-height: 1.6em; line-height: 1.6; }
 .mic-test-text.heard { color: var(--ink); font-family: var(--font-ja); font-size: 15px; }
 .mic-test-text small { display: block; font-family: var(--font-zh); font-size: 12px; color: var(--muted); }
+.mic-compare { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; }
+.mic-compare-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mic-compare-bar .help { flex: 1 1 220px; font-size: 12px; color: var(--muted); }
+#mic-compare-out:empty { display: none; }
+#mic-compare-out { margin-top: 10px; display: grid; gap: 8px; }
+#mic-compare-out .note { font-size: 13px; color: var(--muted); }
+.cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.cmp-row.current { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cmp-name { font-size: 12px; color: var(--muted); }
+.cmp-name b { color: var(--ink); font-weight: 600; }
+.cmp-name .tag { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 11px; }
+.cmp-text { grid-column: 1; font-family: var(--font-ja); font-size: 15px; line-height: 1.6; word-break: break-all; }
+.cmp-text.err { font-family: var(--font-zh); font-size: 13px; color: var(--again); }
+.cmp-row .btn { grid-column: 2; grid-row: 1 / span 2; }
 .asr-detail { display: grid; gap: 8px; padding: 2px 0 10px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); line-height: 1.65; }
 .asr-detail p { margin: 0; }
 .asr-detail b { color: var(--ink); font-weight: 600; }
@@ -754,6 +768,18 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
             <button class="btn" id="mic-test" type="button">测试麦克风</button>
             <div class="meter" aria-hidden="true"><i id="mic-level"></i></div>
             <div class="mic-test-text" id="mic-test-text">点「测试麦克风」后说一句日语：音量条会跟着跳动，下面会显示识别出的文字。</div>
+          </div>
+          <div class="mic-compare" id="mic-compare" hidden>
+            <div class="mic-compare-bar">
+              <button class="btn" id="mic-compare-btn" type="button">对比识别</button>
+              <select id="mic-compare-lang" aria-label="对比识别的语言">
+                <option value="mix">中日混说</option>
+                <option value="ja">日语</option>
+                <option value="zh">中文</option>
+              </select>
+              <span class="help">录一句话，用每个已下载的 Whisper 模型（有 key 时也用 OpenAI）各识别一次，挑最准的</span>
+            </div>
+            <div id="mic-compare-out"></div>
           </div>
         </section>
         <section class="set-card" id="set-speech">
@@ -2075,7 +2101,7 @@ function renderAsrSettings() {
          + (w.gpuInstalled ? "" : `<p>有 NVIDIA 显卡的话，运行 <code>npm run whisper-setup -- --gpu</code> 下载 CUDA 版（约 685 MB，GitHub 官方发布），识别会快几十倍，之后刷新这个页面。</p>`) : "")
       + (w.installed && w.model
         ? `<div class="asr-line">模型 <select id="asr-whisper-model">${w.models.map((m) => `<option${m === w.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
-           <p>推荐 large-v3-turbo-q5_0；small 快约 2 倍，但中文词常被写成片假名。下载其他模型：<code>npm run whisper-setup -- --model small</code></p>`
+           <p>${w.usingGpu ? "用 GPU 时推荐 <b>large-v3</b>（最准，一句话约 0.3–1 秒）" : "只用 CPU 时推荐 large-v3-turbo-q5_0（large-v3 更准，但在 CPU 上慢好几倍）"}；small 最快，但中文词常被写成片假名。拿不准就用下面的「对比识别」拿自己的声音试。下载其他模型：<code>npm run whisper-setup -- --model large-v3</code>（约 3.1 GB）</p>`
         : `<p>${w.installed ? "还没有模型" : "还没安装"}：在仓库目录运行 <code>npm run whisper-setup</code>，会下载 whisper.cpp（Windows CPU 版，约 9 MB，GitHub 官方发布）和模型 large-v3-turbo-q5_0（约 550 MB，Hugging Face ggerganov/whisper.cpp）到 <code>data/whisper/</code>，之后刷新这个页面。</p>`);
   } else {
     box.innerHTML = (o.hasKey ? "" : '<div class="notice err">还没有 OpenAI API key：先在下面填写并保存，才能用这个引擎录音识别。</div>')
@@ -2098,6 +2124,7 @@ function renderAsrSettings() {
   $("#asr-key-save")?.addEventListener("click", saveKey);
   $("#asr-key")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveKey(); } });
   $("#asr-key-del")?.addEventListener("click", () => { if (confirm("删除保存的 OpenAI API key？")) save({ openai: { apiKey: "" } }); });
+  $("#mic-compare").hidden = !((w.installed && w.models.length) || o.hasKey);
   if (micTest.stream || micTest.recording) return;
   $("#mic-test-text").className = "mic-test-text";
   $("#mic-test-text").textContent = recording()
@@ -2204,6 +2231,66 @@ $("#mic-test").onclick = async () => {
   micTest.timer = setTimeout(stopMicTest, 15000);
 };
 $("#set-mic").onchange = (e) => { stopMicTest(); setSetting("mic", e.target.value); };
+
+// Settings: 对比识别 — one recording through every installed model, to pick the most accurate for your voice.
+const cmp = { recording: null, busy: false };
+$("#mic-compare-lang").value = store.get("compareLang", "mix");
+$("#mic-compare-lang").onchange = (e) => store.set("compareLang", e.target.value);
+$("#mic-compare-btn").onclick = async () => {
+  const btn = $("#mic-compare-btn");
+  const out = $("#mic-compare-out");
+  if (cmp.busy) return;
+  if (cmp.recording) {
+    const r = cmp.recording;
+    cmp.recording = null;
+    cmp.busy = true;
+    btn.disabled = true;
+    btn.textContent = "识别中…";
+    $("#mic-level").style.width = "0";
+    const n = asr.whisperStatus.models.length + (asr.openaiStatus.hasKey ? 1 : 0);
+    out.innerHTML = `<div class="note">正在用 ${n} 个模型逐个识别（切换模型要重新加载，大模型第一次加载要几秒到几十秒）…</div>`;
+    try {
+      const { blob, peak } = await r.stop();
+      if (peak < SILENT) throw new Error("没有听到声音，检查一下麦克风");
+      const res = await fetch(`/api/transcribe/compare?lang=${$("#mic-compare-lang").value}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: await toWav(blob) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      renderCompare(data);
+    } catch (e) { out.innerHTML = `<div class="note">对比失败：${esc(e.message)}</div>`; }
+    finally { cmp.busy = false; btn.disabled = false; btn.textContent = "对比识别"; }
+    return;
+  }
+  stopMicTest();
+  try {
+    cmp.recording = await record({ maxSeconds: 30, onLevel: (v) => { $("#mic-level").style.width = Math.min(100, v * 400) + "%"; }, onLimit: () => cmp.recording && btn.click() });
+  } catch (e) { out.innerHTML = `<div class="note">${esc(micError(e))}</div>`; return; }
+  fillMics();
+  btn.textContent = "停止并对比";
+  out.innerHTML = '<div class="note">请说一句话（最长 30 秒），例如「〜ております的意思是什么」，说完点「停止并对比」…</div>';
+};
+function renderCompare(d) {
+  const out = $("#mic-compare-out");
+  const ENG = { whisper: "Whisper", openai: "OpenAI" };
+  out.innerHTML = `<div class="note">录音 ${d.seconds} 秒 · ${{ mix: "中日混说", ja: "日语", zh: "中文" }[d.lang]} · Whisper 用 ${d.gpu ? "GPU" : "CPU"}。用时只算识别本身，括号里是切换模型的加载时间。</div>`
+    + d.results.map((r) => {
+      const isCur = r.model === d.current && (r.engine === asr.engine);
+      return `<div class="cmp-row${isCur ? " current" : ""}">
+        <div class="cmp-name"><b>${esc(ENG[r.engine])} · ${esc(r.model)}</b>${r.error ? "" : ` · ${r.elapsed} 秒${r.load >= 0.5 ? `（加载 ${r.load} 秒）` : ""}`}${isCur ? '<span class="tag">当前</span>' : ""}</div>
+        <div class="cmp-text${r.error ? " err" : ""}">${esc(r.error ?? (r.text || "（没有识别出文字）"))}</div>
+        ${r.error || isCur ? "" : `<button type="button" class="btn" data-use="${esc(r.engine)}" data-model="${esc(r.model)}">用这个</button>`}
+      </div>`;
+    }).join("");
+  out.querySelectorAll("[data-use]").forEach((b) => b.onclick = async () => {
+    const patch = b.dataset.use === "whisper" ? { engine: "whisper", whisper: { model: b.dataset.model } } : { engine: "openai", openai: { model: b.dataset.model } };
+    try { asr = await api("/api/asr", patch); } catch (e) { return toast("保存失败：" + e.message); }
+    renderAsrSettings();
+    updateMicUi();
+    if (asr.engine === "whisper") api("/api/asr/warm", {}).catch(() => {});
+    d.current = b.dataset.model;
+    renderCompare(d);
+    toast(`语音识别改用 ${ENG[b.dataset.use]} · ${b.dataset.model}`);
+  });
+}
 // Device names appear once the browser has mic permission; plugging a device in or out refreshes the list.
 $("#mic-perm-btn").onclick = async () => {
   try {
