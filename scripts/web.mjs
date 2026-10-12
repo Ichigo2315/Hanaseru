@@ -32,6 +32,7 @@
 //   POST /api/providers/login { provider }      start the CLI's browser sign-in, returns its URL
 //   POST /api/providers/login/code { provider, code } · /login/cancel { provider } · /logout { provider }
 //   GET  /api/asr · POST /api/asr { engine, whisper: { model }, openai: { model, apiKey } } · POST /api/asr/warm
+//   GET  /api/usage[?fresh=1]                   subscription plan and plan usage (percent of each window, reset time) of the logged-in engines
 //   POST /api/transcribe?lang=ja|zh|mix&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
 //   POST /api/transcribe/compare?lang=ja|zh|mix  same body → { seconds, lang, gpu, current, results: [{ engine, model, text, elapsed, load } | { engine, model, error }] }
 //   POST /api/restart                           start a fresh server process on the same port, then exit
@@ -46,6 +47,7 @@ import { engineOf, modelPool } from "./lib/models.mjs";
 import { CodexSession } from "./lib/codex.mjs";
 import { deleteConversation, listConversations, loadConversation, trackConversation } from "./lib/history.mjs";
 import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
+import { planUsage } from "./lib/usage.mjs";
 import { MAX_BYTES, asrStatus, compareTranscribe, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
@@ -204,6 +206,10 @@ async function route(req, url) {
     if (p === "/api/settings") return { ...loadSettings(), defaultMinutes: loadConfig().interview?.defaultMinutes ?? 45, defaultMode: loadConfig().interview?.mode ?? "assist" };
     if (p === "/api/models") return { models: await modelPool({ fresh: q.get("fresh") === "1" }) };
     if (p === "/api/providers") return providerStatus({ fresh: q.get("fresh") === "1" });
+    if (p === "/api/usage") {
+      const st = await providerStatus();
+      return planUsage({ fresh: q.get("fresh") === "1", claude: st.claude.loggedIn, codex: st.codex.loggedIn });
+    }
     if (p === "/api/asr") return asrStatus();
   }
   if (req.method === "POST") {

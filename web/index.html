@@ -422,6 +422,21 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .engine-state.bad { color: var(--again); }
 .engine .help { margin: 0; }
 .engine-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.plan-usage { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.plan-usage:empty { display: none; }
+.plan-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); }
+.plan-head b { color: var(--ink); }
+.plan-badge { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 12px; }
+.plan-head .link-btn { margin-left: auto; font-size: 12px; }
+.usage-row { display: grid; grid-template-columns: 9em minmax(60px, 1fr) auto; gap: 4px 10px; align-items: center; }
+.usage-row .label { color: var(--ink); }
+.usage-row .bar { height: 8px; border-radius: 8px; background: var(--surface); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.usage-row .bar i { display: block; height: 100%; background: var(--good); border-radius: 8px; }
+.usage-row .bar i.warn { background: var(--hard); }
+.usage-row .bar i.full { background: var(--again); }
+.usage-row .num { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.usage-row .reset { grid-column: 2 / -1; font-size: 12px; color: var(--muted); margin-top: -2px; }
+@media (max-width: 560px) { .usage-row { grid-template-columns: 1fr auto; } .usage-row .bar { grid-column: 1 / -1; grid-row: 2; } .usage-row .reset { grid-column: 1 / -1; grid-row: 3; } }
 .engine-actions .btn { padding: 6px 14px; font-size: 13.5px; }
 .login-box { display: grid; gap: 8px; font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
 .login-box a { color: var(--accent); word-break: break-all; }
@@ -1681,6 +1696,7 @@ async function renderEngines() {
         <span class="engine-state ${state[0]}">${esc(state[1])}</span>
       </div>
       <p class="help">${esc(meta.help)}</p>
+      ${st.loggedIn ? `<div class="plan-usage" data-usage="${id}">${usageHtml(id)}</div>` : ""}
       <div class="engine-actions">
         ${st.installed && !st.loggedIn && !st.login?.running ? `<button class="btn primary" type="button" data-login="${id}">登录 ${esc(meta.account)}</button>` : ""}
         ${st.loggedIn ? `<button class="btn" type="button" data-logout="${id}">退出登录</button>` : ""}
@@ -1690,6 +1706,53 @@ async function renderEngines() {
   }).join("");
   clearTimeout(loginPoll);
   if (Object.values(engineState).some((v) => v?.login?.running)) loginPoll = setTimeout(renderEngines, 2000);
+  loadUsage();
+}
+
+// Subscription plan and how much of each usage window is used (the same numbers as /usage in Claude Code
+// and /status in Codex). Read from the CLIs by the server, cached there for a minute.
+let planUsage = null;     // { claude, codex } from /api/usage
+let usageLoading = false;
+const PLAN_NAMES = { free: "Free", go: "Go", plus: "Plus", pro: "Pro", prolite: "Pro Lite", promax: "Pro Max", max: "Max", team: "Team", business: "Business", enterprise: "Enterprise", edu: "Edu" };
+const planName = (p) => PLAN_NAMES[p] ?? String(p).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+function resetText(at) {
+  if (!at) return "";
+  const d = new Date(at), mins = Math.round((d - Date.now()) / 60000);
+  if (mins <= 0) return "即将重置";
+  const when = mins < 60 ? `${mins} 分钟后` : mins < 24 * 60 ? `${Math.floor(mins / 60)} 小时 ${mins % 60} 分钟后` : `${Math.round(mins / 1440)} 天后`;
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const clock = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  return `${when}重置（${sameDay ? clock : `${d.getMonth() + 1}/${d.getDate()} ${clock}`}）`;
+}
+function usageHtml(id) {
+  const u = planUsage?.[id];
+  if (!u) return `<div class="plan-head">${usageLoading ? "正在读取订阅和用量…" : ""}</div>`;
+  const refresh = `<button type="button" class="link-btn" data-usage-refresh>${usageLoading ? "刷新中…" : "刷新"}</button>`;
+  if (u.error) return `<div class="plan-head">读不到订阅和用量：${esc(u.error)}${refresh}</div>`;
+  const plan = u.plan ? `<span class="plan-badge">${esc(planName(u.plan))}</span>` : u.api ? `<span class="plan-badge">API</span>` : "";
+  const head = `<div class="plan-head"><b>订阅</b>${plan || "未知"}<span>· ${new Date(u.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })} 读取</span>${refresh}</div>`;
+  if (!u.windows.length) return head + `<div class="help">${u.api ? "用 API key 登录时按量计费，没有订阅用量限额。" : "暂时没有用量数据。"}</div>`;
+  return head + u.windows.map((w) => {
+    const used = w.used ?? 0, left = Math.max(0, Math.round((100 - used) * 10) / 10);
+    return `<div class="usage-row">
+      <span class="label">${esc(w.label)}</span>
+      <span class="bar" title="已用 ${used}%"><i class="${used >= 90 ? "full" : used >= 70 ? "warn" : ""}" style="width:${Math.min(100, used)}%"></i></span>
+      <span class="num">已用 ${used}% · 剩 ${left}%</span>
+      ${w.resetsAt ? `<span class="reset">${esc(resetText(w.resetsAt))}</span>` : ""}
+    </div>`;
+  }).join("") + (u.extra?.limit != null ? `<div class="help">额外用量：已用 ${u.extra.used ?? 0} / ${u.extra.limit} ${esc(u.extra.currency ?? "")}</div>` : u.extra?.balance ? `<div class="help">额度余额：${esc(u.extra.balance === "unlimited" ? "不限" : u.extra.balance)}</div>` : "");
+}
+function paintUsage() {
+  for (const el of document.querySelectorAll("[data-usage]")) el.innerHTML = usageHtml(el.dataset.usage);
+  for (const b of document.querySelectorAll("[data-usage-refresh]")) b.onclick = () => loadUsage(true);
+}
+async function loadUsage(fresh = false) {
+  if (usageLoading) return;
+  usageLoading = true;
+  paintUsage();
+  try { planUsage = await api("/api/usage" + (fresh ? "?fresh=1" : "")); }
+  catch (e) { planUsage = { claude: { error: e.message, at: Date.now() }, codex: { error: e.message, at: Date.now() } }; }
+  finally { usageLoading = false; paintUsage(); }
 }
 /** A start request failed because the engine isn't logged in → open the login section. */
 function handleStartError(e) {
