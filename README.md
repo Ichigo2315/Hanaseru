@@ -107,6 +107,8 @@ npm run whisper-setup -- --model small     # 另一个模型（small 约 470 MB�
 
 右上角齿轮打开设置页（`#settings`），分为：账号与 AI 引擎、模型、语音输入、朗读、外观、服务。
 
+更新 Hanaseru（`git pull`）后，页面会立刻是新的，但本地服务还在运行旧代码：页面顶部会提示「Hanaseru 已更新」，点「立即重启」即可（设置页「服务」里也有「重启服务」）。
+
 **模型**：「面试官」「复盘」「调研」「自由会话」各自从**同一个模型列表**里选，Claude 和 Codex 的模型都在里面；用哪个引擎由所选模型决定。列表是从本机的 Claude Code（Agent SDK）和 Codex（`codex debug models`）实时读取的，它们升级后这里跟着变，也可以点「刷新模型列表」。设置保存在 `data/settings.json`，默认值可以写在 `hanaseru.config.json` 的 `web.agent` 里（模型写成 `claude:sonnet`、`codex:gpt-6-luna` 这样，见 `hanaseru.config.example.json`）。
 
 | 选项 | 说明 |

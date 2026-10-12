@@ -27,7 +27,9 @@
 //   POST /api/providers/login/code { provider, code } · /login/cancel { provider } · /logout { provider }
 //   GET  /api/asr · POST /api/asr { engine, whisper: { model }, openai: { model, apiKey } } · POST /api/asr/warm
 //   POST /api/transcribe?lang=ja|zh&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
+//   POST /api/restart                           start a fresh server process on the same port, then exit
 //   POST /api/shutdown
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -41,13 +43,24 @@ import { PHASES, activeSession } from "./lib/clock.mjs";
 import { KIND_ROLE, loadSettings, saveSettings } from "./lib/settings.mjs";
 
 const PROVIDERS = ["claude", "codex"];
-import { INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
+import { DATA, INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
 
 const args = process.argv.slice(2);
 const PORT = Number((args.includes("--port") && args[args.indexOf("--port") + 1]) || process.env.PORT || 5173);
 const HOST = "127.0.0.1";
 const INDEX = path.join(ROOT, "web", "index.html");
 const ICON = path.join(ROOT, "assets", "hanaseru.ico");
+
+// index.html is read from disk on every request, but this server's own code only at startup. After an update
+// the page can be newer than the server; /api/health reports that so the page can offer a restart.
+const STARTED = Date.now();
+function codeChanged(dir = path.join(ROOT, "scripts")) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory() ? codeChanged(p) : e.name.endsWith(".mjs") && fs.statSync(p).mtimeMs > STARTED) return true;
+  }
+  return false;
+}
 
 const undoStack = []; // [{ id, srs }] — previous scheduling state, newest last
 const withPreview = (c, now) => ({ ...c, next: previewGrades(c, now) });
@@ -150,7 +163,7 @@ async function route(req, url) {
   const q = url.searchParams;
   const p = url.pathname;
   if (req.method === "GET") {
-    if (p === "/api/health") return { app: "hanaseru" };
+    if (p === "/api/health") return { app: "hanaseru", stale: codeChanged() };
     if (p === "/api/stats") return stats();
     if (p === "/api/cards") {
       const cards = loadCards();
@@ -223,6 +236,10 @@ async function route(req, url) {
       if (origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
       return transcribe(await readAudio(req), { lang: q.get("lang"), engine: q.get("engine") });
     }
+    if (p === "/api/restart") {
+      setTimeout(restart, 100);
+      return { ok: true };
+    }
     if (p === "/api/shutdown") {
       setTimeout(shutdown, 100);
       return { ok: true };
@@ -288,6 +305,18 @@ function events(req, res, ch) {
   req.on("close", () => { clearInterval(timer); sseClients.delete(attach); current?.listeners.delete(listener); });
 }
 
+/** Start a new server process (same command, logs appended to data/web*.log), then exit this one. */
+function restart() {
+  for (const s of Object.values(sessions)) s?.close();
+  fs.mkdirSync(DATA, { recursive: true });
+  const out = fs.openSync(path.join(DATA, "web.log"), "a");
+  const err = fs.openSync(path.join(DATA, "web-error.log"), "a");
+  spawn(process.execPath, process.argv.slice(1), { cwd: ROOT, detached: true, windowsHide: true, stdio: ["ignore", out, err], env: { ...process.env, HANASERU_RESTART: "1" } }).unref();
+  console.log("Hanaseru: restarting");
+  server.close();
+  setTimeout(() => process.exit(0), 300);
+}
+
 function shutdown() {
   for (const s of Object.values(sessions)) s?.close();
   stopWhisper();
@@ -322,7 +351,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+let listenRetries = 0;
 server.on("error", (e) => {
+  // A restart starts this process while the old one is still letting go of the port.
+  if (e.code === "EADDRINUSE" && process.env.HANASERU_RESTART && listenRetries++ < 40) return void setTimeout(() => server.listen(PORT, HOST), 250);
   if (e.code === "EADDRINUSE") console.error(`port ${PORT} is already in use — Hanaseru may already be running at http://localhost:${PORT}`);
   else console.error(e);
   process.exit(1);

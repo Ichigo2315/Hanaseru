@@ -601,6 +601,10 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
 </header>
 
 <main>
+  <div class="engine-banner" id="update-banner" hidden>
+    <span><b>Hanaseru 已更新。</b>本地服务还在运行旧版本，重启后新功能才会生效（进行中的面试会结束）。</span>
+    <button class="btn primary" type="button" data-restart>立即重启</button>
+  </div>
   <div class="engine-banner" id="engine-banner" hidden></div>
   <section id="view-interview" hidden>
     <div id="iv-setup" hidden>
@@ -745,6 +749,8 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
           <h2>服务</h2>
           <div class="set-row"><span>本地服务<small>停止后台运行的 Hanaseru 服务。进行中的面试会结束；之后从开始菜单的 Hanaseru 重新打开。</small></span>
             <button class="btn danger" id="btn-shutdown" type="button">退出服务</button></div>
+          <div class="set-row"><span>重启服务<small>更新 Hanaseru 后用：用新版本重新启动本地服务，页面会自动刷新。进行中的面试会结束。</small></span>
+            <button class="btn" type="button" data-restart>重启服务</button></div>
         </section>
       </div>
     </div>
@@ -2240,6 +2246,29 @@ document.addEventListener("keydown", (e) => {
 applySettings();
 refreshStats();
 loadAgentSettings().then(() => loadEngines()).catch(() => {}); // shows the "connect an AI" banner for a fresh install
+
+// The page is always the newest index.html, the server only reloads its code on restart: offer that when needed.
+async function checkServer() {
+  const h = await api("/api/health").catch(() => null);
+  $("#update-banner").hidden = !h?.stale;
+}
+async function restartServer() {
+  const busy = [iv.session, st.session].some((s) => s && (s.state === "busy" || s.state === "starting"));
+  if (busy && !confirm("AI 还在回答，重启会结束当前的面试 / 会话。确定重启吗？")) return;
+  document.body.insertAdjacentHTML("beforeend", '<div class="overlay" id="restarting"><div><h2>正在重启…</h2><p class="muted">重启完成后页面会自动刷新。</p></div></div>');
+  await api("/api/restart", {}).catch(() => {});
+  await new Promise((r) => setTimeout(r, 1200));
+  for (let i = 0; i < 60; i++) {
+    const h = await api("/api/health").catch(() => null);
+    if (h && !h.stale) return location.reload();
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  $("#restarting").remove();
+  toast("重启没有完成：请从开始菜单重新打开 Hanaseru。");
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-restart]")) restartServer(); });
+checkServer();
+setInterval(checkServer, 60_000);
 // Know about a running interview before the first route, so a refresh lands back in it.
 api("/api/agent").then((d) => { iv.session = d.session; iv.messages = d.messages; }).catch(() => {}).finally(() => { connectEvents(); route(); });
 </script>
