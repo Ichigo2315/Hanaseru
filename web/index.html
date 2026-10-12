@@ -200,6 +200,10 @@ label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 /* ---------- cards ---------- */
 .filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .chip.unreviewed { background: color-mix(in srgb, var(--hard) 16%, transparent); color: var(--hard); }
+@media (max-width: 900px) and (min-width: 721px) {
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filters input { grid-column: 1 / -1; }
+}
 .list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 2px; }
 .list-bar .result-count { margin: 0; }
 .seg button svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
@@ -234,7 +238,8 @@ label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .item .body .example .jp { font-size: 16px; }
 
 /* grid */
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+/* at most 3 columns: each column is at least a third of the row */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(220px, (100% - 24px) / 3), 1fr)); gap: 12px; }
 .tile {
   --type: var(--faint); position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
   min-height: 156px; padding: 14px 14px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
@@ -337,7 +342,6 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 }
 
 /* ---------- interview ---------- */
-.iv-wrap { max-width: 820px; margin: 0 auto; }
 .iv-forms { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; display: grid; gap: 16px; }
 .panel h2 { margin: 0; font-size: 17px; }
@@ -460,7 +464,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
 </header>
 
 <main>
-  <section id="view-interview" class="iv-wrap" hidden>
+  <section id="view-interview" hidden>
     <div id="iv-setup" hidden>
       <div class="iv-forms">
         <form class="panel" id="form-interview">
