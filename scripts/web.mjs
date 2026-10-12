@@ -18,7 +18,12 @@
 //   GET  /api/agent?ch=main|study               current session of that channel + messages
 //   GET  /api/agent/events?ch=main|study        SSE: snapshot, bubble, delta, meta
 //   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, question }
-//   POST /api/agent/send  { text, ch }
+//   POST /api/agent/send  { text, ch, audio?: [recording id], seconds?: { id: s } }  audio: recordings of this answer
+//   POST /api/recordings?ch=&seconds=           body: the recording (audio/webm|ogg|mp4) → { id, url, seconds }
+//   GET  /api/recordings/<scope>/<file>         a saved recording
+//   GET  /api/interviews/<id>/recordings        [{ url, seconds, question, text, at }] — the answers recorded in an interview
+//   GET  /api/tts                               { models, voices } for OpenAI text-to-speech
+//   POST /api/tts { text, model, voice, speed } → audio/mpeg (OpenAI, with the user's key)
 //   POST /api/agent/close { ch }
 //   POST /api/agent/model { ch, role?, settings }  change a role's model from the chat page; applied to the running
 //                                               session from its next message when it is on the same engine
@@ -48,6 +53,12 @@ import { CodexSession } from "./lib/codex.mjs";
 import { deleteConversation, listConversations, loadConversation, trackConversation } from "./lib/history.mjs";
 import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
 import { planUsage } from "./lib/usage.mjs";
+import { MAX_RECORDING_BYTES, attachRecordings, interviewRecordings, readRecording, saveRecording } from "./lib/recordings.mjs";
+import { TTS_MODELS, TTS_VOICES, synthesize } from "./lib/tts.mjs";
+
+// route() returns this for non-JSON answers (audio).
+const raw = (type, buf) => ({ [RAW]: true, type, buf });
+const RAW = Symbol("raw");
 import { MAX_BYTES, asrStatus, compareTranscribe, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
@@ -157,6 +168,18 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+async function readBytes(req, max) {
+  if (Number(req.headers["content-length"]) > max) throw Object.assign(new Error("录音太大"), { status: 413 });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > max) throw Object.assign(new Error("录音太大"), { status: 413 });
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function readAudio(req) {
   if (!/^audio\/wav\b/.test(req.headers["content-type"] ?? "")) throw Object.assign(new Error("body must be audio/wav"), { status: 415 });
   if (Number(req.headers["content-length"]) > MAX_BYTES) throw Object.assign(new Error("录音太长"), { status: 413 });
@@ -187,6 +210,15 @@ async function route(req, url) {
       return { dueCount: reviews.length, newCount, cards: picked.map((c) => withPreview(c, now)) };
     }
     if (p === "/api/interviews") return interviews();
+    const rm = p.match(/^\/api\/interviews\/([^/]+)\/recordings$/);
+    if (rm) return interviewRecordings(decodeURIComponent(rm[1]));
+    const fm = p.match(/^\/api\/recordings\/([^/]+)\/([^/]+)$/);
+    if (fm) {
+      const r = readRecording(decodeURIComponent(fm[1]), decodeURIComponent(fm[2]));
+      if (!r) throw Object.assign(new Error("not found"), { status: 404 });
+      return raw(r.type, r.buf);
+    }
+    if (p === "/api/tts") return { models: TTS_MODELS, voices: TTS_VOICES };
     const m = p.match(/^\/api\/interviews\/([^/]+)\/review$/);
     if (m) {
       const markdown = readReview(decodeURIComponent(m[1]));
@@ -227,13 +259,24 @@ async function route(req, url) {
       return deleteConversation(id);
     }
     if (p === "/api/agent/send") {
-      const { text, ch } = await readBody(req);
+      const { text, ch, audio: ids, seconds } = await readBody(req);
       const agent = sessions[channelOf(ch)];
       if (!agent) throw Object.assign(new Error("没有进行中的会话"), { status: 409 });
       if (!String(text ?? "").trim()) throw Object.assign(new Error("内容为空"), { status: 400 });
-      agent.send(String(text).slice(0, 4000));
+      const body = String(text).slice(0, 4000);
+      // The question this answer replies to: the interviewer's last words (not tool notes).
+      const question = ids?.length ? [...agent.messages].reverse().find((m) => m.role === "assistant" && !m.aside && m.text.trim())?.text ?? null : null;
+      const audio = ids?.length ? attachRecordings(ids, { text: body, question, seconds }) : null;
+      agent.send(body, { audio });
       return agent.summary();
     }
+    if (p === "/api/recordings") {
+      if (origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
+      const agent = sessions[channelOf(q.get("ch"))];
+      if (!agent || agent.state === "closed") throw Object.assign(new Error("没有进行中的会话"), { status: 409 });
+      return saveRecording(agent, await readBytes(req, MAX_RECORDING_BYTES), req.headers["content-type"] ?? "", q.get("seconds"));
+    }
+    if (p === "/api/tts") return raw("audio/mpeg", await synthesize(await readBody(req)));
     if (p === "/api/agent/model") {
       const { ch, role, settings: patch } = await readBody(req);
       const session = sessions[channelOf(ch)];
@@ -410,6 +453,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/agent/events") return events(req, res, channelOf(url.searchParams.get("ch")));
   try {
     const body = await route(req, url);
+    if (body?.[RAW]) return res.writeHead(200, { "Content-Type": body.type, "Content-Length": body.buf.length, "Cache-Control": "no-store" }).end(body.buf);
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
   } catch (e) {
     const status = e.status ?? (e instanceof SyntaxError ? 400 : 500);

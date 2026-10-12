@@ -543,6 +543,44 @@ input[type="text"] { border: 1px solid var(--line); background: var(--surface); 
 .rec-bar.busy .meter { display: none; }
 .composer .btn.primary { height: 44px; }
 .composer-hint { grid-column: 1 / -1; font-size: 12px; color: var(--faint); }
+/* voice interview */
+.voice-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: 13.5px; color: var(--ink); position: relative; overflow: hidden; }
+.voice-bar .vb-state { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.voice-bar .vb-text { flex: 1 1 180px; color: var(--muted); }
+.voice-bar .vb-said { flex: 1 1 100%; font-family: var(--font-ja); font-size: 15px; line-height: 1.7; color: var(--ink); }
+.voice-bar .vb-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.voice-bar .btn { padding: 5px 12px; font-size: 13px; }
+.voice-bar .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--again); animation: blink 1.2s infinite; }
+.voice-bar .rec-dot.idle { background: var(--muted); animation: none; }
+.voice-bar .meter { width: 110px; height: 6px; border-radius: 6px; background: var(--surface); overflow: hidden; }
+.voice-bar .meter i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 6px; transition: width .08s linear; }
+.voice-bar .vb-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.voice-bar .countdown { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); animation: vb-count var(--count, 3s) linear forwards; }
+@keyframes vb-count { from { width: 100%; } to { width: 0; } }
+.wave { display: inline-flex; gap: 2px; align-items: center; height: 14px; }
+.wave i { width: 3px; height: 100%; background: var(--accent); border-radius: 2px; animation: wave 1s infinite ease-in-out; }
+.wave i:nth-child(2) { animation-delay: .15s; } .wave i:nth-child(3) { animation-delay: .3s; } .wave i:nth-child(4) { animation-delay: .45s; }
+@keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.icon-btn.unavailable { opacity: .55; }
+/* listen-only: the interviewer's words stay hidden until revealed */
+.msg-reveal { display: none; }
+.msgs.listen-only .msg.assistant:not(.aside):not(.revealed) .msg-body { filter: blur(7px); user-select: none; pointer-events: none; }
+.msgs.listen-only .msg.assistant:not(.aside):not(.revealed) .msg-reveal { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.msg-reveal button { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 8px; padding: 3px 10px; font-size: 12.5px; }
+.msg-reveal button:hover { border-color: var(--accent); color: var(--accent); }
+/* recordings */
+.aplay { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; vertical-align: middle; }
+.msg.user .aplay { display: flex; width: fit-content; margin-left: auto; }
+.aplay button { width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 1; padding: 0; }
+.aplay-bar { width: 90px; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.aplay-bar b { display: block; height: 100%; width: 0; background: var(--accent); }
+.aplay-t { font-variant-numeric: tabular-nums; }
+.rec-list { margin-top: 28px; }
+.rec-list h2 small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.rec-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 10px; display: grid; gap: 4px; }
+.rec-item .q { font-family: var(--font-ja); font-size: 13px; color: var(--muted); }
+.rec-item .a { font-family: var(--font-ja); font-size: 15px; line-height: 1.8; }
+.rec-item .aplay { width: fit-content; }
 
 /* ---------- free study ---------- */
 .composer.study, #composer { grid-template-columns: auto auto 1fr auto; }
@@ -688,6 +726,8 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
         <span class="chip" id="chat-role"></span>
         <button class="chip model-chip" id="chat-model" type="button" title="点击调整模型和参数"></button>
         <span class="chip" id="chat-fast" hidden></span>
+        <button class="icon-btn" id="btn-voice" aria-pressed="false" title="语音面试：面试官读完问题后自动录音，你停顿一会儿就识别并发送">语音</button>
+        <button class="icon-btn" id="btn-listen" aria-pressed="false" title="只听不看：面试官的话只朗读、文字先遮住（需要可用的朗读声音）">只听</button>
         <button class="icon-btn" id="btn-autoread" aria-pressed="false" title="自动朗读面试官的日语">朗读</button>
         <button class="icon-btn danger" id="btn-interrupt" title="提前结束面试，直接复盘">中断</button>
         <button class="icon-btn" id="btn-close" title="结束这个会话，回到开始页">结束会话</button>
@@ -701,6 +741,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
       <div class="msgs" id="msgs"></div>
       <div class="typing" id="typing"></div>
       <form class="composer" id="composer">
+        <div class="voice-bar" id="voice-bar" hidden></div>
         <button type="button" class="mic" id="btn-mic" title="用日语说话（浏览器语音识别）" aria-label="语音输入">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
         </button>
@@ -802,6 +843,18 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
           <div class="set-row"><span>日语语音<small id="voice-hint"></small></span><select id="set-voice" style="max-width:220px"></select></div>
           <div class="set-row"><span>朗读速度 <small id="rate-label"></small></span><input type="range" id="set-rate" min="0.6" max="1.3" step="0.05"></div>
           <div class="set-row"><span>复习翻面时自动朗读</span><input type="checkbox" id="set-autospeak"></div>
+          <div class="set-row"><span>面试官的声音<small>面试里朗读面试官的话；「只听不看」需要有声音</small></span>
+            <select id="set-tts" style="max-width:220px">
+              <option value="browser">浏览器语音（默认）</option>
+              <option value="openai">OpenAI（付费）</option>
+              <option value="off">不朗读</option>
+            </select>
+          </div>
+          <div class="asr-detail" id="tts-detail"></div>
+          <div class="set-row"><span>语音面试：停顿多久算说完<small>想的时候停顿比较长就调大</small></span>
+            <select id="set-vad" style="max-width:220px"><option value="1.5">1.5 秒</option><option value="2">2 秒</option><option value="2.5">2.5 秒（默认）</option><option value="3">3 秒</option><option value="4">4 秒</option></select>
+          </div>
+          <div class="set-row"><span>语音面试：识别后自动发送<small>发送前有 3 秒可以点「修改」；关掉则每次先填进输入框</small></span><input type="checkbox" id="set-voice-autosend"></div>
         </section>
         <section class="set-card" id="set-look">
           <h2>外观</h2>
@@ -946,6 +999,11 @@ const settings = {
   rate: store.get("rate", 0.9),
   voice: store.get("voice", ""),
   mic: store.get("mic", ""),
+  tts: store.get("tts", "browser"),                 // interviewer's voice: browser | openai | off
+  ttsModel: store.get("ttsModel", "gpt-4o-mini-tts"),
+  ttsVoice: store.get("ttsVoice", "coral"),
+  vadSilence: store.get("vadSilence", 2.5),         // voice interview: seconds of silence that end an answer
+  voiceAutosend: store.get("voiceAutosend", true),
 };
 function applySettings() {
   const root = document.documentElement;
@@ -955,6 +1013,9 @@ function applySettings() {
   $("#btn-furigana").setAttribute("aria-pressed", String(settings.furigana));
   $("#set-furigana").checked = settings.furigana;
   $("#set-autospeak").checked = settings.autospeak;
+  $("#set-tts").value = settings.tts;
+  $("#set-vad").value = String(settings.vadSilence);
+  $("#set-voice-autosend").checked = settings.voiceAutosend;
   $("#set-rate").value = settings.rate;
   $("#rate-label").textContent = "×" + Number(settings.rate).toFixed(2);
   for (const b of $("#seg-theme").children) b.setAttribute("aria-pressed", String(b.dataset.v === settings.theme));
@@ -967,7 +1028,10 @@ $("#seg-theme").onclick = (e) => { if (e.target.dataset.v) setSetting("theme", e
 $("#set-furigana").onchange = (e) => setSetting("furigana", e.target.checked);
 $("#set-autospeak").onchange = (e) => setSetting("autospeak", e.target.checked);
 $("#set-rate").oninput = (e) => setSetting("rate", Number(e.target.value));
-$("#set-voice").onchange = (e) => setSetting("voice", e.target.value);
+$("#set-voice").onchange = (e) => { setSetting("voice", e.target.value); renderTtsSettings(); };
+$("#set-tts").onchange = (e) => { ttsStop(); setSetting("tts", e.target.value); renderTtsSettings(); updateListenUi(); };
+$("#set-vad").onchange = (e) => setSetting("vadSilence", Number(e.target.value));
+$("#set-voice-autosend").onchange = (e) => setSetting("voiceAutosend", e.target.checked);
 
 // ---------- speech (browser speechSynthesis, ja-JP) ----------
 const synth = window.speechSynthesis;
@@ -980,16 +1044,132 @@ function fillVoices() {
   sel.value = voices.some((v) => v.voiceURI === settings.voice) ? settings.voice : "";
   $("#voice-hint").textContent = !synth ? "此浏览器不支持朗读" : voices.length ? "" : "未找到日语语音，请在系统设置里添加日语语音包";
 }
-if (synth) synth.onvoiceschanged = () => { if (!$("#view-settings").hidden) fillVoices(); };
+if (synth) synth.onvoiceschanged = () => { if (!$("#view-settings").hidden) { fillVoices(); renderTtsSettings(); } updateListenUi(); };
+// The chosen voice, else the best one: Edge's online "Natural" voices (Nanami, Keita), then Google's.
+function pickVoice() {
+  const voices = jaVoices();
+  return voices.find((v) => v.voiceURI === settings.voice) ?? voices.find((v) => /natural|online/i.test(v.name)) ?? voices.find((v) => /google/i.test(v.name)) ?? voices[0] ?? null;
+}
 function speak(text) {
   if (!synth || !text) return;
-  synth.cancel();
+  ttsStop();
   const u = new SpeechSynthesisUtterance(plainJp(text));
   u.lang = "ja-JP";
   u.rate = settings.rate;
-  const voices = jaVoices();
-  u.voice = voices.find((v) => v.voiceURI === settings.voice) ?? voices.find((v) => /natural|online/i.test(v.name)) ?? voices[0] ?? null;
+  u.voice = pickVoice();
   synth.speak(u);
+}
+
+// ---------- the interviewer's voice ----------
+// settings.tts picks the source: the browser's speechSynthesis (free; best in Edge), OpenAI's speech API
+// (/api/tts, the user's key), or none — then the interviewer's words are only shown.
+// ttsSay() queues text, so the bubbles of one turn are read in order; the returned promise settles when
+// everything queued so far has been read. ttsStop() drops the queue.
+let ttsGen = 0;
+let ttsChain = Promise.resolve();
+let ttsCancel = null;
+let ttsBusy = false;
+let ttsInfo = null; // { models, voices } from /api/tts
+const ttsCache = new Map(); // text → object URL: hearing it again costs nothing
+/** "browser" | "openai" | null when nothing can read aloud right now. */
+function ttsSource() {
+  if (settings.tts === "openai") return asr.openaiStatus?.hasKey ? "openai" : null;
+  if (settings.tts === "browser") return synth && jaVoices().length ? "browser" : null;
+  return null;
+}
+function ttsStop() {
+  ttsGen++;
+  ttsChain = Promise.resolve();
+  ttsCancel?.();
+  synth?.cancel();
+}
+function ttsSay(text) {
+  const t = String(text ?? "").trim();
+  if (!t) return ttsChain;
+  const g = ttsGen;
+  ttsChain = ttsChain.then(() => (g === ttsGen ? speakOnce(t, g) : null)).catch(() => {});
+  return ttsChain;
+}
+async function speakOnce(text, g) {
+  const src = ttsSource();
+  if (!src) return;
+  ttsBusy = true;
+  voiceUi();
+  try {
+    if (src === "openai") await speakOpenAI(text, g);
+    else await speakBrowser(text);
+  } catch (e) { toast("朗读失败：" + e.message); }
+  finally { ttsBusy = false; voiceUi(); }
+}
+function speakBrowser(text) {
+  return new Promise((resolve) => {
+    // Sentence by sentence: Chrome cuts long utterances off, and stopping is quicker.
+    const parts = plainJp(text).split(/(?<=[。！？!?\n])/).map((p) => p.trim()).filter(Boolean);
+    const voice = pickVoice();
+    let i = 0, stopped = false, timer = 0;
+    const done = () => { clearTimeout(timer); if (ttsCancel === cancel) ttsCancel = null; resolve(); };
+    const cancel = () => { stopped = true; synth.cancel(); done(); };
+    ttsCancel = cancel;
+    const next = () => {
+      if (stopped) return;
+      if (i >= parts.length) return done();
+      const u = new SpeechSynthesisUtterance(parts[i++]);
+      u.lang = "ja-JP";
+      u.rate = settings.rate;
+      u.voice = voice;
+      let fired = false;
+      const go = () => { if (fired) return; fired = true; clearTimeout(timer); next(); };
+      u.onend = u.onerror = go;
+      timer = setTimeout(go, 4000 + (u.text.length * 400) / settings.rate); // some browsers never fire onend
+      synth.speak(u);
+    };
+    synth.cancel();
+    next();
+  });
+}
+async function speakOpenAI(text, g) {
+  let url = ttsCache.get(text);
+  if (!url) {
+    const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, model: settings.ttsModel, voice: settings.ttsVoice, speed: settings.rate }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    url = URL.createObjectURL(await res.blob());
+    ttsCache.set(text, url);
+    if (ttsCache.size > 40) { const [k, u] = ttsCache.entries().next().value; URL.revokeObjectURL(u); ttsCache.delete(k); }
+  }
+  if (g !== ttsGen) return;
+  await new Promise((resolve) => {
+    const a = new Audio(url);
+    const done = () => { if (ttsCancel === cancel) ttsCancel = null; resolve(); };
+    const cancel = () => { a.pause(); done(); };
+    ttsCancel = cancel;
+    a.onended = a.onerror = done;
+    a.play().catch(done);
+  });
+}
+const TTS_SAMPLE = "本日はお時間をいただき、ありがとうございます。まずは簡単に自己紹介をお願いできますか。";
+async function renderTtsSettings() {
+  const box = $("#tts-detail");
+  if (settings.tts === "browser") {
+    const v = pickVoice();
+    box.innerHTML = !synth ? '<div class="notice err">此浏览器不支持朗读，换成 OpenAI 或「不朗读」。</div>'
+      : !v ? '<div class="notice err">没有找到日语语音：在 Windows「设置 → 时间和语言 → 语音」里添加日语语音包，或者换成 OpenAI。没有声音时面试官的话只显示文字。</div>'
+      : `<p>现在用：<b>${esc(v.name)}</b>（上面「日语语音」可以换）。${/natural|online/i.test(v.name) ? "" : "用 <b>Edge</b> 浏览器打开 Hanaseru 会有微软的在线「自然」语音（Nanami、Keita 等），比系统自带的自然得多。"}</p>`;
+  } else if (settings.tts === "openai") {
+    if (!ttsInfo) ttsInfo = await api("/api/tts").catch(() => ({ models: ["gpt-4o-mini-tts"], voices: ["coral"] }));
+    const hasKey = asr.openaiStatus?.hasKey;
+    box.innerHTML = (hasKey ? "" : '<div class="notice err">还没有 OpenAI API key：在上面「语音输入 → 语音识别引擎 → OpenAI」里填写（同一个 key），之前面试官的话只显示文字。</div>')
+      + `<p><b>最自然</b>，gpt-4o-mini-tts 会按“日企面试官、沉稳礼貌”的口吻读。<b>按字数计费</b>，一场 45 分钟面试的面试官台词约几美分；同一句重听不会再计费。</p>
+      <div class="asr-line">模型 <select id="tts-model">${ttsInfo.models.map((m) => `<option${m === settings.ttsModel ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>
+      声音 <select id="tts-voice">${ttsInfo.voices.map((m) => `<option${m === settings.ttsVoice ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>`;
+    $("#tts-model").onchange = (e) => setSetting("ttsModel", e.target.value);
+    $("#tts-voice").onchange = (e) => setSetting("ttsVoice", e.target.value);
+  } else {
+    box.innerHTML = "<p>面试官的话只显示文字。语音面试照常可以用（你说、它听），但「只听不看」需要有声音。</p>";
+  }
+  if (ttsSource()) {
+    box.insertAdjacentHTML("beforeend", '<div class="asr-line"><button class="btn" type="button" id="tts-test">试听</button><span class="help">用现在的设置读一句面试开场白</span></div>');
+    $("#tts-test").onclick = () => { ttsStop(); ttsSay(TTS_SAMPLE); };
+  }
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-speak]");
@@ -1407,13 +1587,29 @@ async function renderReviews(id) {
     </a>`).join("");
   const doc = $("#doc");
   if (!current) { doc.innerHTML = ""; return; }
+  const recs = api(`/api/interviews/${encodeURIComponent(current)}/recordings`).catch(() => []);
   try {
     const { markdown, cards } = await api(`/api/interviews/${encodeURIComponent(current)}/review`);
     doc.innerHTML = renderReviewDoc(markdown, cards, current);
   } catch {
     doc.innerHTML = `<div class="empty"><b>这场面试还没有复盘</b>在 Claude Code 里运行 <code>/review ${esc(current)}</code> 生成复盘。</div>`;
   }
+  const list2 = await recs;
+  if (list2.length) doc.insertAdjacentHTML("beforeend", recordingsHtml(list2));
   if (id) window.scrollTo({ top: 0 });
+}
+
+function recordingsHtml(list) {
+  const total = list.reduce((a, r) => a + (Number(r.seconds) || 0), 0);
+  return `<section class="rec-list"><h2>回答录音<small>${list.length} 段 · 共 ${mmss(total)}</small></h2>`
+    + list.map((r, i) => {
+      const q = japaneseOnly(r.question ?? "").replace(/\s+/g, " ").trim();
+      return `<div class="rec-item">
+        ${q ? `<div class="q" lang="ja">Q${i + 1}. ${esc(q.length > 140 ? "…" + q.slice(-140) : q)}</div>` : ""}
+        <div class="a" lang="ja">${esc(r.text)}</div>
+        ${audioPlayer(r)}
+      </div>`;
+    }).join("") + "</section>";
 }
 
 // Small Markdown renderer: headings, lists, tables, quotes, code, bold/italic/links. HTML is escaped except ruby & co.
@@ -1761,7 +1957,10 @@ function handleStartError(e) {
 }
 
 // ---------- interview / research (Agent SDK session on the server) ----------
-const iv = { session: null, messages: [], nodes: new Map(), es: null, timer: null, clock: null, autoread: store.get("autoread", false), rec: null };
+const iv = { session: null, messages: [], nodes: new Map(), es: null, timer: null, clock: null, autoread: store.get("autoread", false), rec: null,
+  listenOnly: store.get("listenOnly", false), // only while ttsSource() exists
+  revealed: new Set(),                        // bubbles shown anyway in listen-only mode
+  pendingAudio: [] };                         // recordings (upload promises) of the answer in the input box
 $("#iv-minutes").innerHTML = [30, 35, 40, 45, 50, 55, 60].map((m) => `<option value="${m}">${m} 分钟</option>`).join("");
 
 async function renderInterviewSetup() {
@@ -1790,15 +1989,20 @@ $("#form-prep").onsubmit = (e) => { e.preventDefault(); startAgent({ kind: "prep
 function connectEvents() {
   if (iv.es) return;
   iv.es = new EventSource("/api/agent/events");
-  iv.es.addEventListener("snapshot", (e) => { const d = JSON.parse(e.data); iv.session = d.session; iv.messages = d.messages; renderChat(true); });
-  iv.es.addEventListener("meta", (e) => { iv.session = JSON.parse(e.data); renderChat(false); });
+  const turn = (next) => {
+    const was = iv.session?.state;
+    iv.session = next;
+    if (was !== "idle" && next?.state === "idle") setTimeout(voiceTurn, 80); // the interviewer finished a turn
+  };
+  iv.es.addEventListener("snapshot", (e) => { const d = JSON.parse(e.data); iv.messages = d.messages; turn(d.session); renderChat(true); });
+  iv.es.addEventListener("meta", (e) => { turn(JSON.parse(e.data)); renderChat(false); });
   iv.es.addEventListener("bubble", (e) => {
     const b = JSON.parse(e.data);
     const i = iv.messages.findIndex((m) => m.id === b.id);
     const wasDone = i >= 0 && iv.messages[i].done;
     if (i >= 0) iv.messages[i] = b; else iv.messages.push(b);
     renderBubble(b);
-    if (b.role === "assistant" && b.done && !wasDone && iv.autoread) speakJapanese(b.text);
+    if (b.role === "assistant" && b.done && !wasDone && !b.aside && (iv.autoread || listening() || voice.on) && !document.hidden) ttsSay(japaneseOnly(b.text));
   });
   iv.es.addEventListener("delta", (e) => {
     const { id, text } = JSON.parse(e.data);
@@ -1825,8 +2029,11 @@ function renderBubble(b) {
   el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}${b.aside ? " aside" : ""}`;
   if (b.role === "cards") el.innerHTML = `<div class="study-cards">${b.cards.map(studyCardHtml).join("")}</div>`;
   else if (b.role === "assistant") {
-    el.innerHTML = b.done ? (b.aside ? "" : speakBtn(japaneseOnly(b.text), "sm")) + renderMarkdown(b.ruby ?? b.text) : esc(b.text);
-  } else el.textContent = b.text;
+    const said = japaneseOnly(b.text);
+    el.innerHTML = `<div class="msg-body">${b.done ? (b.aside ? "" : `<button class="speak sm" data-tts="${esc(said)}" title="朗读" aria-label="朗读">${SPEAKER}</button>`) + renderMarkdown(b.ruby ?? b.text) : esc(b.text)}</div>`
+      + (b.aside ? "" : `<div class="msg-reveal">${b.done && said ? `<button type="button" data-tts="${esc(said)}">▶ 再听一次</button>` : ""}<button type="button" data-reveal="${esc(b.id)}">显示原文</button></div>`);
+    el.classList.toggle("revealed", iv.revealed.has(b.id));
+  } else el.innerHTML = esc(b.text) + (b.audio ?? []).map(audioPlayer).join("");
   if (stick) window.scrollTo({ top: document.body.scrollHeight });
 }
 
@@ -1847,6 +2054,11 @@ function renderChat(full) {
   fast.title = s.fast.state === "on" ? "fast mode 已开启（以 Claude Code 返回为准）" : FAST_REASONS[s.fast.reason] ?? "等待 Claude Code 返回状态";
   $("#btn-interrupt").hidden = s.kind !== "interview" || s.role !== "interviewer";
   $("#btn-autoread").setAttribute("aria-pressed", String(iv.autoread));
+  const interviewing = s.kind === "interview" && s.role === "interviewer";
+  $("#btn-voice").hidden = $("#btn-listen").hidden = !interviewing;
+  if (voice.on && !interviewing) voiceOff();
+  updateListenUi();
+  voiceUi();
   const busy = s.state === "busy" || s.state === "starting";
   $("#typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ?? "思考中…")}` : "";
   $("#btn-send").disabled = busy || s.state === "error";
@@ -1883,14 +2095,22 @@ function startClock() {
 }
 function stopClock() { clearInterval(iv.timer); iv.timer = null; $("#timer").hidden = true; }
 
-async function sendText(text) {
+async function sendText(text, { audio = true } = {}) {
   text = text.trim();
   if (!text) return;
-  try { await api("/api/agent/send", { text }); return true; } catch (e) { toast("发送失败：" + e.message); return false; }
+  const saved = audio ? (await Promise.all(iv.pendingAudio)).filter(Boolean) : [];
+  const body = { text };
+  if (saved.length) Object.assign(body, { audio: saved.map((r) => r.id), seconds: Object.fromEntries(saved.map((r) => [r.id, r.seconds])) });
+  try {
+    await api("/api/agent/send", body);
+    if (audio) iv.pendingAudio = [];
+    if (voice.on) { clearTimeout(voice.timer); voice.rec?.cancel(); voice.rec = null; voice.said = null; voice.phase = "waiting"; voiceUi(); }
+    return true;
+  } catch (e) { toast("发送失败：" + e.message); return false; }
 }
 const input = $("#input");
 const autosize = () => { input.style.height = "auto"; input.style.height = input.scrollHeight + 2 + "px"; };
-input.addEventListener("input", autosize);
+input.addEventListener("input", () => { autosize(); if (!input.value.trim()) iv.pendingAudio = []; });
 $("#composer").onsubmit = async (e) => {
   e.preventDefault();
   if (stopMic()) return; // a recording is being turned into text: check it, then send
@@ -1899,7 +2119,7 @@ $("#composer").onsubmit = async (e) => {
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("#composer").requestSubmit(); }
 });
-$("#btn-interrupt").onclick = () => { if (confirm("提前结束面试并开始复盘？")) sendText("中断"); };
+$("#btn-interrupt").onclick = () => { if (confirm("提前结束面试并开始复盘？")) { voiceOff(); sendText("中断", { audio: false }); } };
 $("#btn-close").onclick = async () => {
   if (iv.session?.state === "busy" && !confirm("会话还在进行，确定结束吗？")) return;
   if (iv.session?.kind === "interview" && iv.session.role === "interviewer" && !confirm("面试还没复盘，结束会话后需要在终端里用 /review 补做。确定结束吗？")) return;
@@ -1907,16 +2127,88 @@ $("#btn-close").onclick = async () => {
   iv.session = { ...iv.session, state: "closed" };
   renderChat(false);
 };
-$("#btn-autoread").onclick = () => { iv.autoread = !iv.autoread; store.set("autoread", iv.autoread); $("#btn-autoread").setAttribute("aria-pressed", String(iv.autoread)); if (!iv.autoread) synth?.cancel(); };
+$("#btn-autoread").onclick = () => { iv.autoread = !iv.autoread; store.set("autoread", iv.autoread); $("#btn-autoread").setAttribute("aria-pressed", String(iv.autoread)); if (!iv.autoread && !listening() && !voice.on) ttsStop(); };
 
-// Read aloud only the Japanese lines (the interviewer), not Chinese notes or 💡 hints.
+// 只听不看: the interviewer's words are read aloud and stay blurred until revealed (one by one, or by
+// leaving the mode). Only with a voice to read them: without one there would be nothing to go on.
+const listening = () => iv.listenOnly && Boolean(ttsSource());
+function updateListenUi() {
+  const can = Boolean(ttsSource());
+  const btn = $("#btn-listen");
+  btn.setAttribute("aria-pressed", String(listening()));
+  btn.classList.toggle("unavailable", !can);
+  btn.title = can ? "只听不看：面试官的话只朗读，文字先遮住，每条可以「显示原文」" : "只听不看需要能朗读的声音：设置 → 朗读 → 面试官的声音（浏览器日语语音或 OpenAI）";
+  $("#msgs").classList.toggle("listen-only", listening());
+}
+$("#btn-listen").onclick = () => {
+  if (!iv.listenOnly && !ttsSource()) {
+    toast("没有可用的朗读声音，不能只听不看：在设置 → 朗读 里选浏览器日语语音或 OpenAI");
+    return;
+  }
+  iv.listenOnly = !iv.listenOnly;
+  store.set("listenOnly", iv.listenOnly);
+  if (iv.listenOnly) iv.revealed.clear();
+  updateListenUi();
+  toast(iv.listenOnly ? "只听不看：面试官的话会读出来，文字先遮住" : "已显示文字");
+};
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tts]");
+  if (t) {
+    e.preventDefault();
+    ttsStop();
+    if (ttsSource()) ttsSay(t.dataset.tts); else speak(t.dataset.tts);
+    return;
+  }
+  const r = e.target.closest("[data-reveal]");
+  if (r) { iv.revealed.add(r.dataset.reveal); r.closest(".msg")?.classList.add("revealed"); }
+});
+
+// Recordings of answers: a small player (MediaRecorder files often report no duration, so the length
+// recorded at the time is used for the progress bar).
+function audioPlayer(a) {
+  return `<span class="aplay" data-src="${esc(a.url)}" data-seconds="${Number(a.seconds) || 0}"><button type="button" aria-label="播放录音">▶</button><i class="aplay-bar"><b></b></i><span class="aplay-t">${mmss(a.seconds)}</span></span>`;
+}
+function mmss(s) { s = Math.max(0, Number(s) || 0); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
+let player = null; // { audio, el }
+function stopPlayer() {
+  if (!player) return;
+  player.audio.pause();
+  player.el.querySelector("button").textContent = "▶";
+  player.el.querySelector(".aplay-bar b").style.width = "0";
+  player.el.querySelector(".aplay-t").textContent = mmss(player.el.dataset.seconds);
+  player = null;
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".aplay button");
+  if (!btn) return;
+  const el = btn.closest(".aplay");
+  if (player?.el === el) { player.audio.paused ? player.audio.play() : player.audio.pause(); return; }
+  stopPlayer();
+  ttsStop();
+  const a = new Audio(el.dataset.src);
+  player = { audio: a, el };
+  const total = () => (Number.isFinite(a.duration) && a.duration > 0 ? a.duration : Number(el.dataset.seconds) || 1);
+  a.ontimeupdate = () => {
+    el.querySelector(".aplay-bar b").style.width = Math.min(100, (a.currentTime / total()) * 100) + "%";
+    el.querySelector(".aplay-t").textContent = `${mmss(a.currentTime)} / ${mmss(total())}`;
+  };
+  a.onplay = () => { btn.textContent = "❚❚"; };
+  a.onpause = () => { btn.textContent = "▶"; };
+  a.onended = a.onerror = () => { if (player?.audio === a) stopPlayer(); };
+  a.play().catch((err) => { toast("播放失败：" + err.message); stopPlayer(); });
+});
+
+// Read aloud only the Japanese lines (the interviewer), not Chinese notes or 💡 hints. A line is Japanese when
+// kana make up a fair share of it: a Chinese sentence quoting one Japanese phrase has a few kana among many kanji.
 function japaneseOnly(text) {
-  return text.split("\n").filter((l) => /[぀-ヿ]/.test(l) && !l.includes("💡")).map((l) => l.replace(/[*#>`|_]/g, "").trim()).join("\n");
+  const isJapanese = (l) => {
+    const kana = (l.match(/[぀-ヿ]/g) ?? []).length;
+    const kanji = (l.match(/[一-鿿]/g) ?? []).length;
+    return kana > 0 && kana >= kanji * 0.4;
+  };
+  return text.split("\n").filter((l) => isJapanese(l) && !l.includes("💡")).map((l) => l.replace(/[*#>`|_]/g, "").trim()).join("\n");
 }
-function speakJapanese(text) {
-  const t = japaneseOnly(text);
-  if (t && !document.hidden) speak(t);
-}
+
 
 // ---------- voice input ----------
 // Two ways in, chosen in settings (asr.engine): the browser's Web Speech API (live, one language at a time),
@@ -2033,7 +2325,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 /** Wire a mic button to a textarea; lang() gives the (main) language at press time.
  *  Returns stop(): ends browser recognition, or finishes a recording; true while a recording is being turned into text. */
-function micButton(btn, box, resize, lang = () => "ja-JP") {
+function micButton(btn, box, resize, lang = () => "ja-JP", onRecording = null) {
   let session = null; // browser recognition
   let rec = null;     // recording in progress
   let busy = false;   // opening the mic or transcribing
@@ -2056,8 +2348,9 @@ function micButton(btn, box, resize, lang = () => "ja-JP") {
     bar.classList.add("busy");
     note.textContent = `${ENGINE_NAMES[asr.engine]} 识别中…`;
     try {
-      const { text } = await transcribeRecording(await r.stop(), lang());
-      if (text) append(text);
+      const got = await r.stop();
+      const { text } = await transcribeRecording(got, lang());
+      if (text) { append(text); onRecording?.(got); }
       else toast("没有识别出文字");
     } catch (e) { toast("语音识别失败：" + e.message); }
     finally { busy = false; btn.classList.remove("busy"); bar.classList.remove("busy"); showBar(false); }
@@ -2124,7 +2417,193 @@ function langToggle(btn, key, def) {
 }
 // Interviews are mostly Japanese; on a fast engine (GPU Whisper, OpenAI) mixing costs nothing, so default to it there.
 const ivLang = langToggle($("#iv-lang"), "ivLang", () => (asr.engine === "openai" || (asr.engine === "whisper" && asr.whisperStatus?.usingGpu) ? "mix" : "ja-JP"));
-const stopMic = micButton($("#btn-mic"), input, autosize, ivLang);
+const stopMic = micButton($("#btn-mic"), input, autosize, ivLang, (got) => { iv.pendingAudio.push(uploadRecording(got)); });
+
+/** Keep the recording of an answer (interviews only). → { id, url, seconds } or null */
+async function uploadRecording({ blob, seconds }) {
+  if (iv.session?.kind !== "interview" || !blob?.size) return null;
+  try {
+    const res = await fetch(`/api/recordings?ch=main&seconds=${seconds.toFixed(1)}`, { method: "POST", headers: { "Content-Type": blob.type || "audio/webm" }, body: blob });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || res.statusText);
+    return d;
+  } catch (e) { console.warn("recording not saved:", e.message); return null; }
+}
+
+// ---------- voice interview ----------
+// A loop with no keyboard: the interviewer's turn is read aloud (if there is a voice), then the mic opens;
+// once you have spoken and then stay quiet for settings.vadSilence seconds the answer is transcribed and,
+// after a short countdown, sent. Needs a recording engine (local Whisper / OpenAI).
+// Silence detection: the first 0.4 s give the room's noise floor; louder than ~3× that is speech.
+const voice = { on: false, phase: "idle", rec: null, timer: 0, said: null, heard: false, loud: 0, quiet: 0, floor: null, frames: [], level: 0, seconds: 0 };
+const canVoice = () => iv.session?.kind === "interview" && iv.session.role === "interviewer";
+function lastQuestion() {
+  const i = iv.messages.findLastIndex((m) => m.role === "user");
+  return iv.messages.slice(i + 1).filter((m) => m.role === "assistant" && !m.aside && m.done).map((m) => m.text).join("\n");
+}
+async function voiceTurn() {
+  if (!voice.on || !["idle", "waiting"].includes(voice.phase) || !canVoice() || iv.session?.state !== "idle") return;
+  voice.phase = "speaking";
+  voiceUi();
+  await ttsChain;
+  if (!voice.on || voice.phase !== "speaking") return;
+  if (iv.session?.state !== "idle") { voice.phase = "waiting"; return voiceUi(); }
+  voiceListen();
+}
+async function voiceListen() {
+  clearTimeout(voice.timer);
+  Object.assign(voice, { phase: "listening", said: null, heard: false, loud: 0, quiet: 0, floor: null, frames: [], level: 0, seconds: 0 });
+  voiceUi();
+  try {
+    voice.rec = await record({ onLevel: vadLevel, onTick: (sec) => { voice.seconds = sec; voiceTick(); }, onLimit: voiceFinish });
+  } catch (e) { toast(micError(e)); voiceOff(); return; }
+  if (!voice.on || voice.phase !== "listening") { voice.rec?.cancel(); voice.rec = null; }
+}
+function vadLevel(rms) {
+  voice.level = rms;
+  if (voice.frames.length < 5) { // ~0.4 s of 80 ms frames
+    voice.frames.push(rms);
+    if (voice.frames.length === 5) voice.floor = [...voice.frames].sort((a, b) => a - b)[2];
+    return;
+  }
+  const threshold = Math.max(0.008, Math.min(voice.floor, 0.015) * 3);
+  if (rms > threshold) {
+    voice.loud += 80;
+    voice.quiet = 0;
+    if (!voice.heard && voice.loud >= 240) { voice.heard = true; voiceUi(); }
+  } else {
+    voice.quiet += 80;
+    if (!voice.heard && voice.quiet > 300) voice.loud = 0;
+    if (voice.heard && voice.quiet >= settings.vadSilence * 1000) voiceFinish();
+  }
+}
+async function voiceFinish() {
+  if (voice.phase !== "listening" || !voice.rec) return;
+  const r = voice.rec;
+  voice.rec = null;
+  voice.phase = "transcribing";
+  voiceUi();
+  const got = await r.stop();
+  if (!voice.on) return;
+  if (!voice.heard || got.peak < SILENT) { toast("没有听到声音，请再说一次"); return voiceListen(); }
+  const upload = uploadRecording(got);
+  try {
+    const { text } = await transcribeRecording(got, ivLang());
+    if (!voice.on) return;
+    if (!text) { toast("没有识别出文字，请再说一次"); return voiceListen(); }
+    voice.said = { text, upload };
+    if (settings.voiceAutosend) { voice.phase = "confirm"; voiceUi(); voice.timer = setTimeout(voiceSend, 3000); }
+    else voiceEdit();
+  } catch (e) {
+    toast("语音识别失败：" + e.message);
+    voice.phase = "retry";
+    voiceUi();
+  }
+}
+async function voiceSend() {
+  clearTimeout(voice.timer);
+  if (voice.phase !== "confirm" || !voice.said) return;
+  const { text, upload } = voice.said;
+  voice.said = null;
+  voice.phase = "sending";
+  voiceUi();
+  iv.pendingAudio.push(upload);
+  if (!(await sendText(text))) voiceEdit({ text, upload: null });
+}
+/** Put the answer into the input box to correct it; sending it continues the loop. */
+function voiceEdit(said = voice.said) {
+  clearTimeout(voice.timer);
+  if (said) {
+    input.value = (input.value.trim() ? input.value.replace(/\s*$/, "") + " " : "") + said.text;
+    autosize();
+    if (said.upload) iv.pendingAudio.push(said.upload);
+  }
+  voice.said = null;
+  voice.phase = "editing";
+  voiceUi();
+  input.focus();
+}
+function voiceOn() {
+  if (!recording()) { toast("语音面试要用录音识别：设置 → 语音输入 → 语音识别引擎 选本机 Whisper 或 OpenAI"); return; }
+  const problem = engineProblem();
+  if (problem) { toast(problem); return; }
+  stopMic();
+  voice.on = true;
+  if (!ttsSource()) toast("没有可用的朗读声音：面试官的话只显示文字，看完直接回答就行");
+  if (iv.session?.state === "idle") {
+    if (!ttsBusy) ttsSay(japaneseOnly(lastQuestion())); // hear the current question first
+    voice.phase = "idle";
+    voiceTurn();
+  } else { voice.phase = "waiting"; voiceUi(); }
+}
+function voiceOff() {
+  if (!voice.on && voice.phase === "idle") return;
+  voice.on = false;
+  clearTimeout(voice.timer);
+  voice.rec?.cancel();
+  voice.rec = null;
+  voice.said = null;
+  voice.phase = "idle";
+  ttsStop();
+  voiceUi();
+}
+$("#btn-voice").onclick = () => (voice.on ? voiceOff() : voiceOn());
+
+const VB_DOT = '<span class="rec-dot"></span>';
+const VB_WAVE = '<span class="wave"><i></i><i></i><i></i><i></i></span>';
+function voiceUi() {
+  const bar = $("#voice-bar");
+  $("#btn-voice").setAttribute("aria-pressed", String(voice.on));
+  bar.hidden = !voice.on;
+  if (!voice.on) { bar.innerHTML = ""; return; }
+  const btn = (act, label, primary = false) => `<button type="button" class="btn${primary ? " primary" : ""}" data-vb="${act}">${label}</button>`;
+  const off = btn("off", "退出语音");
+  let state = "", text = "", said = "", actions = "";
+  const p = voice.phase;
+  if (ttsBusy && ["idle", "waiting", "speaking"].includes(p)) {
+    state = `${VB_WAVE} 面试官在说话`; text = "说完后自动开始录音"; actions = btn("skip", "跳过，直接回答");
+  } else if (p === "waiting" || p === "speaking" || p === "sending" || p === "idle") {
+    state = `<span class="dots"><i></i><i></i><i></i></span> ${p === "sending" ? "发送中" : "面试官在想"}`; text = "轮到你时会自动开始录音";
+  } else if (p === "listening") {
+    state = `${VB_DOT} ${voice.heard ? "在听" : "请回答"}`;
+    text = `<span class="meter"><i id="vb-level"></i></span> <span class="vb-time" id="vb-time">${mmss(voice.seconds)}</span> · ${voice.heard ? `停顿 ${settings.vadSilence} 秒自动结束` : "开口说话就会开始计时"}`;
+    actions = btn("done", "说完了", true) + btn("redo", "重录");
+  } else if (p === "transcribing") {
+    state = `<span class="dots"><i></i><i></i><i></i></span> 识别中`; text = `${esc(ENGINE_NAMES[asr.engine])}`;
+  } else if (p === "confirm") {
+    state = "即将发送"; said = esc(voice.said?.text ?? ""); actions = btn("send", "立即发送", true) + btn("edit", "修改") + btn("redo", "重录");
+  } else if (p === "editing") {
+    state = "已填入输入框"; text = "改好后按 Enter 发送，发送后继续语音面试"; actions = btn("redo", "重录");
+  } else if (p === "retry") {
+    state = "识别失败"; text = "可以重录，或者直接打字"; actions = btn("redo", "重录", true);
+  }
+  bar.innerHTML = `<span class="vb-state">${state}</span><span class="vb-text">${text}</span><span class="vb-actions">${actions}${off}</span>`
+    + (said ? `<div class="vb-said" lang="ja">${said}</div><i class="countdown" style="--count:3s"></i>` : "");
+  bar.querySelector(".rec-dot")?.classList.toggle("idle", p === "listening" && !voice.heard);
+}
+function voiceTick() {
+  const lv = $("#vb-level");
+  if (lv) lv.style.width = Math.min(100, voice.level * 400) + "%";
+  const t = $("#vb-time");
+  if (t) t.textContent = mmss(voice.seconds);
+}
+$("#voice-bar").onclick = (e) => {
+  const act = e.target.closest("[data-vb]")?.dataset.vb;
+  if (!act) return;
+  if (act === "off") voiceOff();
+  else if (act === "skip") { ttsStop(); voice.phase = "speaking"; voiceUi(); if (iv.session?.state === "idle") voiceListen(); }
+  else if (act === "done") voiceFinish();
+  else if (act === "redo") { clearTimeout(voice.timer); voice.rec?.cancel(); voice.rec = null; voice.said = null; voiceListen(); }
+  else if (act === "send") voiceSend();
+  else if (act === "edit") voiceEdit();
+};
+// Space ends the answer, Esc during the countdown switches to editing (not while typing).
+document.addEventListener("keydown", (e) => {
+  if (!voice.on || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  if (e.code === "Space" && voice.phase === "listening") { e.preventDefault(); voiceFinish(); }
+  else if (e.key === "Escape" && voice.phase === "confirm") { e.preventDefault(); voiceEdit(); }
+  else if (e.key === "Enter" && voice.phase === "confirm") { e.preventDefault(); voiceSend(); }
+});
 
 const HINTS = {
   browser: { composer: "点麦克风说日语，确认文字后发送（Enter 发送，Shift+Enter 换行）。想不起来的词直接说中文或打 ？。", study: "点麦克风说话，「日 / 中」切换识别语言（浏览器一次只能识别一种语言，中日混说请在设置里换成本机 Whisper），确认文字后发送。生成的卡片会显示在对话里，不想要可以直接删掉。" },
@@ -2609,6 +3088,7 @@ async function renderSettingsPage(section) {
   if (sameSection) { if (target) scrollToSettings(section); return; }
   applySettings();
   fillVoices();
+  renderTtsSettings();
   fillMics();
   renderAsrSettings();
   loadAsr().then(renderAsrSettings);
@@ -2620,6 +3100,7 @@ async function route() {
   const [tab, ...rest] = (location.hash.slice(1) || (iv.session && iv.session.state !== "closed" ? "interview" : "review")).split("/");
   const view = VIEWS.includes(tab) ? tab : "review";
   if (currentView === "settings" && view !== "settings") { stopMicTest(); clearTimeout(loginPoll); }
+  if (currentView === "interview" && view !== "interview") voiceOff();
   for (const v of VIEWS) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $("#btn-settings").setAttribute("aria-pressed", String(view === "settings"));

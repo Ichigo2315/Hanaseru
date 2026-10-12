@@ -120,6 +120,7 @@ const fastCapable = (model, models) => {
 export class AgentSession {
   constructor({ kind, company, minutes, mode }) {
     this.id = crypto.randomUUID();
+    this.createdAt = Date.now();
     this.engine = "claude";
     this.kind = kind; // "interview" | "prep" | "study"
     this.company = company;
@@ -209,10 +210,10 @@ export class AgentSession {
     }
   }
 
-  send(text, { hidden = false } = {}) {
+  send(text, { hidden = false, audio = null } = {}) {
     if (this.state === "closed" || this.state === "error") throw Object.assign(new Error("会话已结束"), { status: 409 });
     if (!hidden) {
-      const msg = { id: crypto.randomUUID(), role: "user", text, done: true };
+      const msg = { id: crypto.randomUUID(), role: "user", text, done: true, ...(audio?.length ? { audio } : {}) };
       this.messages.push(msg);
       this.emit("bubble", msg);
     }

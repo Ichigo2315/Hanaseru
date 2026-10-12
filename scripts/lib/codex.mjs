@@ -83,10 +83,10 @@ export class CodexSession extends AgentSession {
     return true;
   }
 
-  send(text, { hidden = false } = {}) {
+  send(text, { hidden = false, audio = null } = {}) {
     if (this.state === "closed" || this.state === "error") throw Object.assign(new Error("会话已结束"), { status: 409 });
     if (!hidden) {
-      const msg = { id: crypto.randomUUID(), role: "user", text, done: true };
+      const msg = { id: crypto.randomUUID(), role: "user", text, done: true, ...(audio?.length ? { audio } : {}) };
       this.messages.push(msg);
       this.emit("bubble", msg);
     }

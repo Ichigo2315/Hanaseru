@@ -63,7 +63,7 @@ export function loadAsrSettings() {
   return clean(readJson(FILE, {}), defaults());
 }
 
-function openaiKey() {
+export function openaiKey() {
   return process.env.OPENAI_API_KEY || readJson(SECRETS, {}).openaiApiKey || loadConfig().web?.asr?.openai?.apiKey || "";
 }
 
