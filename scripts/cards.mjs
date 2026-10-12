@@ -34,6 +34,8 @@ async function add(file, source) {
   console.log(`
 ${items.length} cards processed (${created} new, ${items.length - created} updated). Total: ${load().length}`);
   console.log("Check the readings above; fix wrong ones with {漢字|よみ} in the source JSON and run add again.");
+  // Interview review cards also show up in the web chat (same marker as study-card.mjs).
+  if (String(source ?? "").startsWith("interview:")) console.log("HANASERU_CARDS " + JSON.stringify(results.map((r) => r.card.id)));
 }
 
 function due(opt) {

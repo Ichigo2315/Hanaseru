@@ -11,7 +11,7 @@
 //   POST /api/grade   { id, rating }           rating: again|hard|good|easy → writes data/cards.json
 //   POST /api/undo                              revert the last grade made through this server
 //   GET  /api/interviews
-//   GET  /api/interviews/<id>/review            { markdown } of review.md
+//   GET  /api/interviews/<id>/review            { markdown, cards } — review.md and the cards it produced
 //   GET  /api/companies                         targets file + researched companies
 //   GET  /api/session                           running interview clock (data/active-session.json)
 //   Agent sessions run on two channels side by side: ch=main (interview / company research) and ch=study (free study).
@@ -187,7 +187,8 @@ async function route(req, url) {
     if (m) {
       const markdown = readReview(decodeURIComponent(m[1]));
       if (markdown === null) throw Object.assign(new Error("review.md not found"), { status: 404 });
-      return { markdown };
+      const source = `interview:${decodeURIComponent(m[1])}`;
+      return { markdown, cards: loadCards().filter((c) => c.source === source) };
     }
     if (p === "/api/companies") return listCompanies();
     if (p === "/api/conversations") return listConversations();

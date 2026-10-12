@@ -389,6 +389,11 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .model-pop-head { display: flex; align-items: baseline; gap: 10px; }
 .model-pop-head .link-btn { margin-left: auto; }
 .model-pop .role-box { border: 0; padding: 0; margin: 8px 0 0; }
+.review-cards { margin: 22px 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.review-cards-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.review-cards-head h2 { margin: 0; font-size: 17px; border: 0; padding: 0; }
+.review-cards-head small { font-size: 12.5px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.review-cards-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .st-title { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 10px; }
 .history-pop .history-list { display: grid; gap: 2px; margin-top: 8px; max-height: min(60vh, 520px); overflow-y: auto; }
 .history-item { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 2px 6px 2px 2px; }
@@ -997,6 +1002,7 @@ function scopeOptions() {
     opt("", "全部卡片"),
     `<optgroup label="来源">`,
     interviewTotal ? opt("source:interview", "全部面试卡片", interviewTotal) : "",
+    ...(() => { const n = facets.sources.filter(([s]) => s.startsWith("study:")).reduce((a, [, c]) => a + c, 0); return n ? [opt("source:study", "全部会话卡片", n)] : []; })(),
     ...facets.sources.filter(([s]) => s.startsWith("deck:")).map(([s, n]) => opt("source:" + s, sourceName(s), n)),
     ...interviews.map(([s, n]) => opt("source:" + s, sourceName(s), n)),
     `</optgroup><optgroup label="类型">`,
@@ -1305,6 +1311,40 @@ $("#f-reset").onclick = () => {
 };
 
 // ---------- interview reviews ----------
+/** review.md with its 「知识点」 section replaced by the interview's cards (tiles you can play, delete, practise). */
+function renderReviewDoc(md, cards, id) {
+  if (!cards?.length) return renderMarkdown(md);
+  const panel = `<section class="review-cards" data-review-cards="${esc(id)}">
+      <div class="review-cards-head">
+        <h2>知识卡片 <small>${cards.length} 张，已在卡片库里</small></h2>
+        <div class="review-cards-actions">
+          <button class="btn primary" type="button" data-practice="${esc(id)}">练这些卡片</button>
+          <button class="btn" type="button" data-browse="${esc(id)}">在卡组里查看</button>
+        </div>
+      </div>
+      <div class="study-cards">${cards.map(studyCardHtml).join("")}</div>
+    </section>`;
+  const m = md.match(/^## 知识点[^\n]*\n[\s\S]*?(?=^## |(?![\s\S]))/m);
+  if (!m) return renderMarkdown(md) + panel;
+  return renderMarkdown(md.slice(0, m.index)) + panel + renderMarkdown(md.slice(m.index + m[0].length));
+}
+document.addEventListener("click", (e) => {
+  const practice = e.target.closest("[data-practice]")?.dataset.practice;
+  if (practice) {
+    rv.scope = "source:interview:" + practice;
+    store.set("scope", rv.scope);
+    rv.view = "setup";
+    location.hash = "#review";
+    return;
+  }
+  const browse = e.target.closest("[data-browse]")?.dataset.browse;
+  if (browse) {
+    for (const k of FILTER_KEYS) cf[k] = "";
+    cf.source = "interview:" + browse;
+    store.set("cardFilters", cf);
+    location.hash = "#cards";
+  }
+});
 async function renderReviews(id) {
   const list = await api("/api/interviews");
   const wrap = $("#reviews");
@@ -1326,8 +1366,8 @@ async function renderReviews(id) {
   const doc = $("#doc");
   if (!current) { doc.innerHTML = ""; return; }
   try {
-    const { markdown } = await api(`/api/interviews/${encodeURIComponent(current)}/review`);
-    doc.innerHTML = renderMarkdown(markdown);
+    const { markdown, cards } = await api(`/api/interviews/${encodeURIComponent(current)}/review`);
+    doc.innerHTML = renderReviewDoc(markdown, cards, current);
   } catch {
     doc.innerHTML = `<div class="empty"><b>这场面试还没有复盘</b>在 Claude Code 里运行 <code>/review ${esc(current)}</code> 生成复盘。</div>`;
   }
@@ -1693,7 +1733,8 @@ function renderBubble(b) {
   if (b.role === "assistant" && !b.text.trim()) { el.hidden = true; return; }
   el.hidden = false;
   el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}${b.aside ? " aside" : ""}`;
-  if (b.role === "assistant") {
+  if (b.role === "cards") el.innerHTML = `<div class="study-cards">${b.cards.map(studyCardHtml).join("")}</div>`;
+  else if (b.role === "assistant") {
     el.innerHTML = b.done ? (b.aside ? "" : speakBtn(japaneseOnly(b.text), "sm")) + renderMarkdown(b.ruby ?? b.text) : esc(b.text);
   } else el.textContent = b.text;
   if (stick) window.scrollTo({ top: document.body.scrollHeight });
@@ -2183,6 +2224,7 @@ function studyCardHtml(c) {
     <div class="sc-prompt">提示：${esc(c.prompt ?? "")}</div>
     ${c.example ? `<div class="sc-ex" lang="ja">${safeHtml(c.example.ruby ?? c.example.jp)}${speakBtn(c.example.jp, "sm")}</div><div class="sc-zh">${esc(c.example.zh ?? "")}</div>` : ""}
     ${c.note ? `<div class="sc-note">${esc(c.note)}</div>` : ""}
+    ${c.mistake ? `<div class="sc-note">你的原话：<span lang="ja">${esc(c.mistake)}</span></div>` : ""}
     ${c.deleted ? "" : `<div class="sc-foot"><button type="button" class="link-btn" data-del="${esc(c.id)}">删除这张卡</button></div>`}
   </div>`;
 }
@@ -2321,12 +2363,17 @@ $("#st-cards").onclick = () => {
   store.set("cardFilters", cf);
   location.hash = "#cards";
 };
-$("#st-msgs").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-del]");
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest(".study-card [data-del]");
   if (!b) return;
   b.disabled = true;
-  try { await api("/api/cards/delete", { id: b.dataset.del }); toast("已从卡片库删除"); refreshStats(); }
-  catch (err) { b.disabled = false; toast("删除失败：" + err.message); }
+  try {
+    await api("/api/cards/delete", { id: b.dataset.del });
+    toast("已从卡片库删除");
+    refreshStats();
+    const panel = b.closest("[data-review-cards]");
+    if (panel) renderReviews(panel.dataset.reviewCards); // the chats update through their own events
+  } catch (err) { b.disabled = false; toast("删除失败：" + err.message); }
 });
 
 // ---------- routing & keyboard ----------
