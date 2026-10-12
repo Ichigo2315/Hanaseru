@@ -20,7 +20,7 @@
    ```bash
    npm install
    cp hanaseru.config.example.json hanaseru.config.json   # 填入你的 CV、ES、目标公司文件路径
-   npm run import-decks                                    # 导入内置卡组：商务日语 80 张 + 面试文法 40 张
+   npm run import-decks                                    # 导入内置卡组：商务日语 80 张 + 文法 73 张（来自 hanabira.org）
    ```
 
 ## 启动
@@ -91,7 +91,7 @@ AI 在面试中只能读文件、联网搜索、运行 `node scripts/*.mjs`、�
 Codex：直接说「面试 SEGA 45分钟」「练卡片」即可，`AGENTS.md` 会把它指向同样的工作流。
 
 ## 卡片
-- 内置卡组：`decks/business-ja.json`（商务日语、面试表达、敬语）、`decks/grammar-ja.json`（面试和商务场景常用的 N1 级文法）
+- 内置卡组：`decks/business-ja.json`（商务日语、面试表达、敬语）、`decks/grammar-hanabira.json`（从 [hanabira.org](https://hanabira.org) 的 N1/N2 文法中挑选面试、商务常用句型，补充中文并改写例句；标「未校对」的卡片还没有人工校对过。来源与修改说明见 [decks/ATTRIBUTION.md](decks/ATTRIBUTION.md)）
 - 调度算法：[FSRS](https://github.com/open-spaced-repetition/ts-fsrs)
 - 注音：kuromoji（脚本自动生成，不由 AI 手写）；读错时在 JSON 里写 `{漢字|よみ}` 覆盖
 - 导出到 Anki：`npm run export-anki` → `data/hanaseru-anki.tsv`
@@ -108,7 +108,7 @@ Codex：直接说「面试 SEGA 45分钟」「练卡片」即可，`AGENTS.md` �
 - [ ] Phase 1：本地 Web 界面 + MCP Server
   - [x] 本地 Web 界面：卡片复习、卡组浏览、复盘浏览、注音开关、朗读
   - [x] Web 里进行面试和调研（Agent SDK，用订阅登录）、语音输入、模型和 fast mode 设置
-  - [x] 面试文法卡组（40 张）
+  - [x] 文法卡组：hanabira.org N1/N2（CC BY 4.0）导入 + 校对（73 张）
   - [ ] PWA（手机上离线复习）
   - [ ] MCP Server（Claude Desktop / Codex 共用）
 - [ ] Phase 2：语音面试（TTS 面试官、录音回放）
