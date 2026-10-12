@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { createEmptyCard } from "ts-fsrs";
-import { RATINGS, State, gradeCard, loadCards as load, matches, saveCards as save, selectDue, statsBySource } from "./lib/cards.mjs";
+import { RATINGS, State, gradeCard, isStudy, loadCards as load, matches, saveCards as save, selectDue, statsBySource } from "./lib/cards.mjs";
 import { rubyToPlain, stripOverrides, toReading, toRuby } from "./lib/furigana.mjs";
 import { DATA, readJson } from "./lib/store.mjs";
 
@@ -79,8 +79,8 @@ function grade(pairs) {
   for (const pair of pairs) {
     const [id, name] = pair.split("=");
     const card = byId.get(id);
-    if (!card || !RATINGS[name]) {
-      console.error(`skip ${pair}: ${card ? "rating must be again|hard|good|easy" : "unknown id"}`);
+    if (!card || !RATINGS[name] || !isStudy(card)) {
+      console.error(`skip ${pair}: ${!card ? "unknown id" : !isStudy(card) ? "browse-only card" : "rating must be again|hard|good|easy"}`);
       continue;
     }
     gradeCard(card, name, now);

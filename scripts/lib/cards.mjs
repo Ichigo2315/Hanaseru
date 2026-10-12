@@ -29,8 +29,10 @@ export function matches(card, opt = {}) {
   return true;
 }
 
-export const isNew = (card) => card.srs.state === State.New;
-export const isDue = (card, now = new Date()) => !isNew(card) && new Date(card.srs.due) <= now;
+/** Cards marked `browseOnly: true` (or without a schedule) can be browsed but never enter review. */
+export const isStudy = (card) => !card.browseOnly && Boolean(card.srs);
+export const isNew = (card) => isStudy(card) && card.srs.state === State.New;
+export const isDue = (card, now = new Date()) => isStudy(card) && !isNew(card) && new Date(card.srs.due) <= now;
 
 /** Due reviews (oldest first) followed by new cards, capped at `limit`. */
 export function selectDue(cards, { limit = 20, newLimit = 10, now = new Date() } = {}) {
@@ -44,6 +46,7 @@ export function selectDue(cards, { limit = 20, newLimit = 10, now = new Date() }
 export function gradeCard(card, name, now = new Date()) {
   const rating = RATINGS[name];
   if (!rating) throw new Error("rating must be again|hard|good|easy");
+  if (!isStudy(card)) throw new Error(`${card.id} is browse-only`);
   card.srs = scheduler.next(TypeConvert.card(card.srs), now, rating).card;
   return card;
 }
@@ -58,7 +61,7 @@ export function previewGrades(card, now = new Date()) {
 /** Counts per source kind ("deck", "interview", …). */
 export function statsBySource(cards, now = new Date()) {
   const bySource = {};
-  for (const c of cards) {
+  for (const c of cards.filter(isStudy)) {
     const key = c.source.split(":")[0];
     bySource[key] ??= { total: 0, new: 0, learning: 0, review: 0, due: 0 };
     const s = bySource[key];

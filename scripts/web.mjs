@@ -25,7 +25,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { AgentSession, listCompanies, supportedModels } from "./lib/agent.mjs";
-import { RATINGS, gradeCard, isDue, isNew, loadCards, matches, previewGrades, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
+import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
 import { loadSettings, saveSettings } from "./lib/settings.mjs";
 import { INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
@@ -44,12 +44,12 @@ function stats() {
   const cards = loadCards();
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const nextDue = cards.filter((c) => !isNew(c) && !isDue(c, now)).map((c) => c.srs.due).sort()[0] ?? null;
+  const nextDue = cards.filter((c) => isStudy(c) && !isNew(c) && !isDue(c, now)).map((c) => c.srs.due).sort()[0] ?? null;
   return {
     total: cards.length,
     due: cards.filter((c) => isDue(c, now)).length,
     new: cards.filter(isNew).length,
-    reviewedToday: cards.filter((c) => c.srs.last_review && new Date(c.srs.last_review) >= today).length,
+    reviewedToday: cards.filter((c) => c.srs?.last_review && new Date(c.srs.last_review) >= today).length,
     nextDue,
     bySource: statsBySource(cards, now),
   };
@@ -91,6 +91,7 @@ function grade({ id, rating }) {
   const card = cards.find((c) => c.id === id);
   if (!card) throw Object.assign(new Error(`unknown card: ${id}`), { status: 404 });
   if (!RATINGS[rating]) throw Object.assign(new Error("rating must be again|hard|good|easy"), { status: 400 });
+  if (!isStudy(card)) throw Object.assign(new Error(`${id} is browse-only`), { status: 400 });
   const prev = card.srs;
   gradeCard(card, rating);
   saveCards(cards);

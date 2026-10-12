@@ -196,7 +196,8 @@ label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .tally b { display: block; font-size: 24px; }
 
 /* ---------- cards ---------- */
-.filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.chip.unreviewed { background: color-mix(in srgb, var(--hard) 16%, transparent); color: var(--hard); }
 .result-count { font-size: 13px; color: var(--muted); margin: 10px 2px; }
 .card-list { display: grid; gap: 8px; }
 .item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
@@ -354,7 +355,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   .grade kbd, .keys { display: none; }
   .flip-row .btn { width: 100%; }
   .filters { grid-template-columns: 1fr 1fr; }
-  .filters input { grid-column: 1 / -1; }
+  .filters input, .filters select:last-child { grid-column: 1 / -1; }
   .reviews { grid-template-columns: 1fr; }
   .iv-list { position: static; }
   .reviews.reading .iv-list { display: none; }
@@ -458,6 +459,12 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
         <option value="new">新卡</option>
         <option value="learning">学习中</option>
         <option value="review">已掌握</option>
+        <option value="browse">仅浏览</option>
+      </select>
+      <select id="f-reviewed" aria-label="校对">
+        <option value="">全部（校对）</option>
+        <option value="yes">已校对</option>
+        <option value="no">未校对</option>
       </select>
     </div>
     <div class="result-count" id="card-count"></div>
@@ -507,7 +514,7 @@ const plainJp = (s) => String(s ?? "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").r
 
 const TYPE_NAMES = { expression: "表达", vocab: "词汇", grammar: "文法", keigo: "敬语", card: "卡片" };
 const TAG_NAMES = { interview: "面试", shukatsu: "就活", engineering: "工程", survival: "救场", cushion: "缓冲语", keigo: "敬语", workplace: "职场" };
-const DECK_NAMES = { "deck:business-ja": "商务日语", "deck:grammar-ja": "面试文法" };
+const DECK_NAMES = { "deck:business-ja": "商务日语", "deck:grammar-hanabira": "文法（hanabira）" };
 const STATE_NAMES = ["新卡", "学习中", "已掌握", "重学"];
 const RATING_NAMES = { again: "重来", hard: "困难", good: "良好", easy: "简单" };
 const RATING_KEYS = ["again", "hard", "good", "easy"];
@@ -544,7 +551,8 @@ function until(iso, now = Date.now()) {
   if (d < 365) return (d / 30).toFixed(d < 60 ? 1 : 0).replace(/\.0$/, "") + "个月";
   return (d / 365).toFixed(1).replace(/\.0$/, "") + "年";
 }
-const isDue = (c) => c.srs.state !== 0 && new Date(c.srs.due) <= Date.now();
+const isStudy = (c) => !c.browseOnly && Boolean(c.srs);
+const isDue = (c) => isStudy(c) && c.srs.state !== 0 && new Date(c.srs.due) <= Date.now();
 
 // ---------- settings ----------
 const store = {
@@ -807,7 +815,7 @@ async function renderDone() {
 }
 
 // ---------- cards browser ----------
-const cf = store.get("cardFilters", { q: "", source: "", type: "", tag: "", state: "" });
+const cf = { q: "", source: "", type: "", tag: "", state: "", reviewed: "", ...store.get("cardFilters", {}) };
 let cardsTimer;
 function fillCardFilters() {
   const opts = (all, list, name, cur) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(name(v))}（${n}）</option>`).join("");
@@ -816,7 +824,10 @@ function fillCardFilters() {
   $("#f-source").innerHTML = opts("全部来源", srcList, (s) => (s === "interview" ? "全部面试" : sourceName(s)), cf.source);
   $("#f-type").innerHTML = opts("全部类型", facets.types, typeName, cf.type);
   $("#f-tag").innerHTML = opts("全部标签", facets.tags, tagName, cf.tag);
+  // A saved filter can point at a deck or tag that no longer exists; fall back to what the selects actually show.
+  for (const k of ["source", "type", "tag"]) cf[k] = $(`#f-${k}`).value;
   $("#f-state").value = cf.state;
+  $("#f-reviewed").value = cf.reviewed;
   $("#f-q").value = cf.q;
 }
 async function renderCards() {
@@ -832,13 +843,16 @@ async function loadCards() {
   const req = ++cardsReq;
   let { cards } = await api("/api/cards?" + p);
   if (req !== cardsReq) return; // a newer filter change is already in flight
-  if (cf.state) cards = cards.filter((c) => (cf.state === "due" ? isDue(c) : cf.state === "new" ? c.srs.state === 0 : cf.state === "review" ? c.srs.state === 2 : c.srs.state === 1 || c.srs.state === 3));
+  const st = (c) => (isStudy(c) ? c.srs.state : -1);
+  if (cf.state) cards = cards.filter((c) => (cf.state === "browse" ? !isStudy(c) : cf.state === "due" ? isDue(c) : cf.state === "new" ? st(c) === 0 : cf.state === "review" ? st(c) === 2 : st(c) === 1 || st(c) === 3));
+  if (cf.reviewed) cards = cards.filter((c) => (cf.reviewed === "no" ? c.reviewed === false : c.reviewed !== false));
   $("#card-count").textContent = `${cards.length} 张卡片`;
   $("#card-list").innerHTML = cards.length ? cards.map(cardItem).join("") : '<div class="empty"><b>没有找到卡片</b>换个关键词或筛选条件试试。</div>';
 }
 function cardItem(c) {
-  const st = c.srs.state;
-  const status = st === 0 ? '<span class="chip new">新卡</span>' : isDue(c) ? '<span class="chip due">到期</span>' : `<span class="chip">${STATE_NAMES[st]} · ${until(c.srs.due)}后</span>`;
+  const st = isStudy(c) ? c.srs.state : -1;
+  const status = (c.reviewed === false ? '<span class="chip unreviewed" title="这张卡还没有人工校对">未校对</span>' : "") +
+    (st < 0 ? '<span class="chip" title="只浏览，不进入复习">仅浏览</span>' : st === 0 ? '<span class="chip new">新卡</span>' : isDue(c) ? '<span class="chip due">到期</span>' : `<span class="chip">${STATE_NAMES[st]} · ${until(c.srs.due)}后</span>`);
   return `<details class="item">
     <summary>
       <span class="jp" lang="ja">${safeHtml(c.ruby)}</span>
@@ -848,12 +862,13 @@ function cardItem(c) {
     <div class="body">
       <div class="prompt-line"><span class="section-label">提示　</span>${esc(c.prompt ?? "")}</div>
       ${answerHtml(c, { headword: false })}
-      <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}<span class="chip">${esc(c.id)}</span></div>
+      ${c.meaning_en ? `<div class="muted" style="font-size:13px" lang="en">EN: ${esc(c.meaning_en)}</div>` : ""}
+      <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}<span class="chip">${esc(c.id)}</span>${/^https?:\/\//.test(c.source_url ?? "") ? `<a class="chip" href="${esc(c.source_url)}" target="_blank" rel="noopener">来源</a>` : ""}</div>
     </div>
   </details>`;
 }
 $("#f-q").oninput = (e) => { cf.q = e.target.value; clearTimeout(cardsTimer); cardsTimer = setTimeout(loadCards, 180); };
-for (const k of ["source", "type", "tag", "state"]) $("#f-" + k).onchange = (e) => { cf[k] = e.target.value; loadCards(); };
+for (const k of ["source", "type", "tag", "state", "reviewed"]) $("#f-" + k).onchange = (e) => { cf[k] = e.target.value; loadCards(); };
 
 // ---------- interview reviews ----------
 async function renderReviews(id) {
