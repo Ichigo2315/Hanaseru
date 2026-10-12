@@ -68,7 +68,7 @@ export function asrStatus() {
     ...s,
     maxSeconds: MAX_SECONDS,
     whisperStatus: { installed: Boolean(bin), models: models.map((m) => m.name), model: pickModel(s.whisper.model, models)?.name ?? null, running: Boolean(whisper.child) },
-    openaiStatus: { models: OPENAI_MODELS, hasKey: Boolean(key), keySource: keySource(), keyHint: key ? "…" + key.slice(-4) : null },
+    openaiStatus: { models: OPENAI_MODELS, hasKey: Boolean(key), keySource: keySource(), keyHint: key ? key.slice(0, 3) + "…" + key.slice(-4) : null },
   };
 }
 
