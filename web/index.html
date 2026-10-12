@@ -1925,9 +1925,10 @@ function renderAsrSettings() {
       + (w.installed && w.model
         ? `<div class="asr-line">模型 <select id="asr-whisper-model">${w.models.map((m) => `<option${m === w.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
            <p>推荐 large-v3-turbo-q5_0；small 快约 2 倍，但中文词常被写成片假名。下载其他模型：<code>npm run whisper-setup -- --model small</code></p>`
-        : `<p>${w.installed ? "还没有模型" : "还没安装"}：在仓库目录运行 <code>npm run whisper-setup</code>，会下载 whisper.cpp（Windows CPU 版，约 9 MB，GitHub 官方发布）和模型 large-v3-turbo-q5_0（约 550 MB，Hugging Face ggerganov/whisper.cpp）到 <code>data/whisper/</code>，之后重新打开设置。</p>`);
+        : `<p>${w.installed ? "还没有模型" : "还没安装"}：在仓库目录运行 <code>npm run whisper-setup</code>，会下载 whisper.cpp（Windows CPU 版，约 9 MB，GitHub 官方发布）和模型 large-v3-turbo-q5_0（约 550 MB，Hugging Face ggerganov/whisper.cpp）到 <code>data/whisper/</code>，之后刷新这个页面。</p>`);
   } else {
-    box.innerHTML = `<p><b>中日英混说效果最好、不占本机算力</b>（通常 1–3 秒出字），但<b>录音会上传到 OpenAI</b>，需要你自己的 API key，<b>按录音时长计费</b>：gpt-transcribe 约 $0.0045/分钟（推荐，可以指定“日中英”三种语言），gpt-4o-transcribe / whisper-1 $0.006，gpt-4o-mini-transcribe $0.003。一场 45 分钟面试自己说话约 15–20 分钟 ≈ $0.1。</p>
+    box.innerHTML = (o.hasKey ? "" : '<div class="notice err">还没有 OpenAI API key：先在下面填写并保存，才能用这个引擎录音识别。</div>')
+      + `<p><b>中日英混说效果最好、不占本机算力</b>（通常 1–3 秒出字），但<b>录音会上传到 OpenAI</b>，需要你自己的 API key，<b>按录音时长计费</b>：gpt-transcribe 约 $0.0045/分钟（推荐，可以指定“日中英”三种语言），gpt-4o-transcribe / whisper-1 $0.006，gpt-4o-mini-transcribe $0.003。一场 45 分钟面试自己说话约 15–20 分钟 ≈ $0.1。</p>
       <div class="asr-line">模型 <select id="asr-openai-model">${o.models.map((m) => `<option${m === asr.openai.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
       <div class="asr-line">${o.hasKey
         ? `API key 已设置（${esc(o.keyHint)}${o.keySource === "env" ? "，来自环境变量 OPENAI_API_KEY" : o.keySource === "config" ? "，来自 hanaseru.config.json" : "，保存在 data/secrets.json"}）${o.keySource === "saved" ? '<button type="button" class="link-btn" id="asr-key-del">删除</button>' : ""}`
@@ -1941,7 +1942,9 @@ function renderAsrSettings() {
   };
   $("#asr-whisper-model")?.addEventListener("change", (e) => save({ whisper: { model: e.target.value } }).then(() => api("/api/asr/warm", {}).catch(() => {})));
   $("#asr-openai-model")?.addEventListener("change", (e) => save({ openai: { model: e.target.value } }));
-  $("#asr-key-save")?.addEventListener("click", () => { const k = $("#asr-key").value.trim(); if (k) save({ openai: { apiKey: k } }); });
+  const saveKey = () => { const k = $("#asr-key").value.trim(); if (k) save({ openai: { apiKey: k } }); else $("#asr-key").focus(); };
+  $("#asr-key-save")?.addEventListener("click", saveKey);
+  $("#asr-key")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveKey(); } });
   $("#asr-key-del")?.addEventListener("click", () => { if (confirm("删除保存的 OpenAI API key？")) save({ openai: { apiKey: "" } }); });
   if (micTest.stream || micTest.recording) return;
   $("#mic-test-text").className = "mic-test-text";
@@ -1955,6 +1958,7 @@ $("#set-asr").onchange = async (e) => {
   renderAsrSettings();
   updateMicUi();
   if (asr.engine === "whisper") api("/api/asr/warm", {}).catch(() => {});
+  $("#asr-key")?.focus(); // chose OpenAI without a key yet
 };
 
 // Settings: choose the input device, and test it (level meter + recognition with the chosen engine).
