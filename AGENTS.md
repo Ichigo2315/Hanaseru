@@ -34,7 +34,9 @@ scripts/
   lib/agent.mjs       Web 面试/调研的 Agent SDK 会话（工具白名单：只能写 data/、只能运行 node scripts/*.mjs）
   lib/cards.mjs       卡片加载、筛选、FSRS 评分（CLI 和 Web 共用）
   lib/clock.mjs       面试计时和阶段（session.mjs 和 Web 共用）
-  lib/settings.mjs    Web 的模型设置（data/settings.json）
+  lib/settings.mjs    Web 的设置：AI 引擎（claude | codex）和模型参数（data/settings.json）
+  lib/codex.mjs       用 Codex SDK 跑同样的会话（没有斜杠命令：改为“按 workflows/<x>.md 执行”；计时信息附在每条用户消息前）
+  lib/providers.mjs   Claude Code / Codex 的安装和登录状态、浏览器登录、退出登录
 web/index.html        Web 界面（单文件，原生 JS）
 launcher/start-web.ps1 开始菜单快捷方式：后台启动服务并打开浏览器
 data/                 个人数据，已 gitignore

@@ -37,6 +37,19 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 
 服务只监听本机 `127.0.0.1`。
 
+### 第一次使用：连接 AI
+
+面试、调研和自由会话需要一个 AI 引擎，用你自己的订阅账号登录，**不需要 API key，也不用另外安装**（两个命令行工具都随 `npm install` 装在 `node_modules` 里）：
+
+| 引擎 | 账号 | 说明 |
+|---|---|---|
+| **Claude Code**（默认） | Claude 订阅（Pro / Max） | 可以按「面试官 / 复盘 / 调研 / 会话」分别选模型，支持 fast mode |
+| **Codex** | ChatGPT 订阅（Plus / Pro 等） | 所有会话共用一个模型和思考强度设置 |
+
+没登录时页面顶部会提示，点「去登录」→ 设置里的「AI 引擎」→「登录」，浏览器会打开官方登录页面，登录完成后状态自动变成「已登录」。如果登录页面给了一段代码，粘贴到设置里的输入框提交。凭据保存在各自的位置（`~/.claude`、`~/.codex`），和你单独安装的 Claude Code / Codex 共用。
+
+用 Codex 时的差别：Codex 没有斜杠命令和计时 hook，Hanaseru 会把工作流和面试计时写进发给它的消息里；它在自己的沙箱里运行（只能改仓库里的文件，调研时可以联网搜索）。Windows 上使用「unelevated」沙箱，不影响 Codex 桌面版自己的设置。
+
 ## Web 界面
 
 - **面试**

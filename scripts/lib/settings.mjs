@@ -1,13 +1,15 @@
-// Web UI settings: which model (and options) each agent role uses.
+// Web UI settings: which AI engine runs the sessions (Claude Code or Codex) and the model options per engine.
 // Saved in data/settings.json; defaults can be set in hanaseru.config.json under "web".
 import path from "node:path";
 import { DATA, loadConfig, readJson, writeJson } from "./store.mjs";
 
 const FILE = path.join(DATA, "settings.json");
+export const PROVIDERS = ["claude", "codex"];
 export const ROLES = ["interviewer", "review", "prep", "study"];
 export const MODELS = ["", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]; // "" = follow Claude Code's own setting
 export const EFFORTS = ["", "low", "medium", "high", "xhigh", "max"];
 export const THINKING = ["", "disabled"]; // "" = model default (adaptive)
+export const CODEX_EFFORTS = ["", "minimal", "low", "medium", "high", "xhigh"]; // "" = Codex's own default
 
 const BUILTIN = {
   interviewer: { model: "claude-sonnet-5-5", effort: "", thinking: "", fast: false },
@@ -27,20 +29,36 @@ function clean(role, v = {}) {
   return out;
 }
 
+// Codex model names change often, so any plausible id is accepted ("" = Codex's default model).
+function cleanCodex(v = {}) {
+  const model = typeof v.model === "string" && /^[\w.:-]{0,64}$/.test(v.model.trim()) ? v.model.trim() : "";
+  return { model, effort: CODEX_EFFORTS.includes(v.effort) ? v.effort : "" };
+}
+
+function build(provider, agent, codex) {
+  return {
+    provider: PROVIDERS.includes(provider) ? provider : "claude",
+    agent: Object.fromEntries(ROLES.map((r) => [r, clean(r, agent?.[r])])),
+    codex: cleanCodex(codex),
+  };
+}
+
 export function defaultSettings() {
-  const cfg = loadConfig().web?.agent ?? {};
-  return { agent: Object.fromEntries(ROLES.map((r) => [r, clean(r, cfg[r])])) };
+  const web = loadConfig().web ?? {};
+  return build(web.provider, web.agent, web.codex);
 }
 
 export function loadSettings() {
-  const defaults = defaultSettings();
-  const saved = readJson(FILE, {}).agent ?? {};
-  return { agent: Object.fromEntries(ROLES.map((r) => [r, clean(r, { ...defaults.agent[r], ...saved[r] })])) };
+  const d = defaultSettings();
+  const saved = readJson(FILE, {});
+  const agent = Object.fromEntries(ROLES.map((r) => [r, { ...d.agent[r], ...saved.agent?.[r] }]));
+  return build(saved.provider ?? d.provider, agent, { ...d.codex, ...saved.codex });
 }
 
 export function saveSettings(input) {
-  const current = loadSettings();
-  const agent = Object.fromEntries(ROLES.map((r) => [r, clean(r, { ...current.agent[r], ...input?.agent?.[r] })]));
-  writeJson(FILE, { agent });
-  return { agent };
+  const cur = loadSettings();
+  const agent = Object.fromEntries(ROLES.map((r) => [r, { ...cur.agent[r], ...input?.agent?.[r] }]));
+  const next = build(input?.provider ?? cur.provider, agent, { ...cur.codex, ...input?.codex });
+  writeJson(FILE, { ...readJson(FILE, {}), ...next });
+  return next;
 }

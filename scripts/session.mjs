@@ -3,6 +3,7 @@
 //   node scripts/session.mjs start <company-slug> [minutes] [assist|strict]
 //   node scripts/session.mjs status          # elapsed / remaining / phase hint
 //   node scripts/session.mjs log <<'EOF'     # append stdin to the transcript
+//   node scripts/session.mjs log --file data/tmp/log.md   # same, from a UTF-8 file (PowerShell pipes mangle non-ASCII)
 //   node scripts/session.mjs end
 //   node scripts/session.mjs hook            # Claude Code UserPromptSubmit hook (silent when idle)
 import fs from "node:fs";
@@ -54,7 +55,11 @@ switch (cmd) {
   case "log": {
     const s = active();
     if (!s) throw new Error("no active session");
-    const text = fs.readFileSync(0, "utf8").trimEnd();
+    const file = args[0] === "--file" ? args[1] : null;
+    const text = fs.readFileSync(file ?? 0, "utf8").trimEnd();
+    if (/\?{3,}|�/.test(text) && !/[぀-ヿ一-鿿]/.test(text)) {
+      throw new Error("输入里的日语/中文变成了 ?（PowerShell 管道的编码问题）。先把内容写进 data/tmp/ 下的 UTF-8 文件，再用 --file 传入。");
+    }
     fs.appendFileSync(path.join(s.dir, "transcript.md"), text + "\n\n", "utf8");
     console.log(`appended ${text.length} chars → ${path.join(s.dir, "transcript.md")}`);
     break;

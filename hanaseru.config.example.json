@@ -19,6 +19,7 @@
     "mode": "assist"
   },
   "web": {
+    "provider": "claude",
     "claudePath": null,
     "agent": {
       "interviewer": {
@@ -40,6 +41,10 @@
         "fast": false,
         "maxTurns": null
       }
+    },
+    "codex": {
+      "model": "",
+      "effort": ""
     }
   }
 }

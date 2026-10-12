@@ -6,6 +6,8 @@
 //   [{ "type": "vocab", "jp": "かなり", "meaning": "…", "prompt": "…", "example": { "jp": "…", "zh": "…" }, "note": "…" }]
 //   EOF
 //   node scripts/study-card.mjs --force <<'EOF' …   # add even if the same Japanese already exists
+//   node scripts/study-card.mjs --file data/tmp/cards.json  # read a UTF-8 file instead of stdin (use this from
+//                                                           # PowerShell: its pipes turn Japanese into "?")
 // Last line of output: HANASERU_CARDS ["id", …] (the web UI shows those cards in the chat).
 import fs from "node:fs";
 import { loadCards, plainJp, upsertCards } from "./lib/cards.mjs";
@@ -14,6 +16,8 @@ import { localStamp } from "./lib/store.mjs";
 
 const TYPES = ["vocab", "expression", "grammar", "keigo"];
 const force = process.argv.includes("--force");
+const fileArg = process.argv.indexOf("--file");
+const input = fileArg > 0 ? process.argv[fileArg + 1] : 0;
 
 function fail(msg) {
   console.error(msg);
@@ -22,13 +26,17 @@ function fail(msg) {
 
 let items;
 try {
-  const parsed = JSON.parse(fs.readFileSync(0, "utf8"));
+  const parsed = JSON.parse(fs.readFileSync(input, "utf8"));
   items = Array.isArray(parsed) ? parsed : [parsed];
 } catch (e) {
-  fail(`stdin 不是合法的 JSON：${e.message}`);
+  fail(`输入不是合法的 JSON：${e.message}`);
 }
 
 const problems = [];
+// PowerShell 5.1 pipes non-ASCII as "?": refuse instead of saving garbage.
+if (items.some((c) => /\?{2,}|�/.test(`${c?.jp ?? ""}${c?.example?.jp ?? ""}`))) {
+  fail("日语变成了 ?，这是 PowerShell 管道的编码问题，没有写入。请先用文件写入工具把 JSON 写进 data/tmp/study-cards.json（UTF-8），再运行 node scripts/study-card.mjs --file data/tmp/study-cards.json");
+}
 items.forEach((c, i) => {
   const where = `第 ${i + 1} 张（${c?.jp ?? "?"}）`;
   if (!c || typeof c !== "object") return problems.push(`${where}：不是对象`);

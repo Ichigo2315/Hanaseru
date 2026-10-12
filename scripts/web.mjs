@@ -22,14 +22,19 @@
 //   POST /api/agent/close { ch }
 //   POST /api/cards/delete { id }               remove a card from the library
 //   GET  /api/settings · POST /api/settings · GET /api/models
+//   GET  /api/providers                         Claude Code / Codex: installed, version, logged in, login in progress
+//   POST /api/providers/login { provider }      start the CLI's browser sign-in, returns its URL
+//   POST /api/providers/login/code { provider, code } · /login/cancel { provider } · /logout { provider }
 //   POST /api/shutdown
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { AgentSession, listCompanies, supportedModels } from "./lib/agent.mjs";
+import { CodexSession } from "./lib/codex.mjs";
+import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
-import { loadSettings, saveSettings } from "./lib/settings.mjs";
+import { PROVIDERS, loadSettings, saveSettings } from "./lib/settings.mjs";
 import { INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
 
 const args = process.argv.slice(2);
@@ -153,6 +158,7 @@ async function route(req, url) {
     if (p === "/api/agent") return snapshot(channelOf(q.get("ch")));
     if (p === "/api/settings") return { ...loadSettings(), defaultMinutes: loadConfig().interview?.defaultMinutes ?? 45, defaultMode: loadConfig().interview?.mode ?? "assist" };
     if (p === "/api/models") return { models: await supportedModels() };
+    if (p === "/api/providers") return { active: loadSettings().provider, ...(await providerStatus({ fresh: q.get("fresh") === "1" })) };
   }
   if (req.method === "POST") {
     // Only same-origin pages may write (blocks other sites from posting to localhost).
@@ -181,6 +187,15 @@ async function route(req, url) {
       return { ok: true, id: card.id };
     }
     if (p === "/api/settings") return saveSettings(await readBody(req));
+    const pm = p.match(/^\/api\/providers\/(login|login\/code|login\/cancel|logout)$/);
+    if (pm) {
+      const body = await readBody(req);
+      if (!PROVIDERS.includes(body.provider)) throw Object.assign(new Error("provider must be claude|codex"), { status: 400 });
+      if (pm[1] === "login") return startLogin(body.provider);
+      if (pm[1] === "login/code") return sendLoginCode(body.provider, body.code ?? "");
+      if (pm[1] === "login/cancel") return cancelLogin(body.provider);
+      return logout(body.provider);
+    }
     if (p === "/api/shutdown") {
       setTimeout(shutdown, 100);
       return { ok: true };
@@ -195,11 +210,16 @@ const channelOf = (ch) => (ch === "study" ? "study" : "main");
 const snapshot = (ch) => (sessions[ch] ? { session: sessions[ch].summary(), messages: sessions[ch].messages } : { session: null, messages: [] });
 const sseClients = new Set(); // attach() of each open event stream
 
-function startAgent({ kind, company, minutes, mode, question, force }) {
+const ENGINE_NAMES = { claude: "Claude Code（Claude 账号）", codex: "Codex（ChatGPT 账号）" };
+
+async function startAgent({ kind, company, minutes, mode, question, force }) {
   if (!["interview", "prep", "study"].includes(kind)) throw Object.assign(new Error("kind must be interview|prep|study"), { status: 400 });
   const ch = kind === "study" ? "study" : "main";
   company = String(company ?? "").replace(/\s+/g, " ").trim();
   if (kind !== "study" && (!company || company.length > 80)) throw Object.assign(new Error("请填写公司"), { status: 400 });
+  const { provider } = loadSettings();
+  const engine = (await providerStatus())[provider];
+  if (!engine?.loggedIn) throw Object.assign(new Error(`还没有登录 ${ENGINE_NAMES[provider]}：请在「设置 → AI 引擎」里点「登录」。`), { status: 409, needLogin: provider });
   const prev = sessions[ch];
   if (prev && prev.state === "busy" && !force) throw Object.assign(new Error("还有一个会话正在进行"), { status: 409 });
   prev?.close();
@@ -207,7 +227,8 @@ function startAgent({ kind, company, minutes, mode, question, force }) {
     minutes = Math.min(60, Math.max(30, Math.round(Number(minutes) || 45)));
     mode = mode === "strict" ? "strict" : "assist";
   }
-  const session = (sessions[ch] = new AgentSession({ kind, company, minutes, mode }));
+  const Session = provider === "codex" ? CodexSession : AgentSession;
+  const session = (sessions[ch] = new Session({ kind, company, minutes, mode }));
   question = String(question ?? "").trim().slice(0, 4000);
   const first = { interview: `/interview ${company} ${minutes} ${mode}`, prep: `/prep ${company}`, study: `/study ${question}`.trim() }[kind];
   const label = { interview: `模拟面试：${company} · ${minutes} 分钟 · ${mode}`, prep: `调研：${company}`, study: "自由会话" }[kind];

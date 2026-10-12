@@ -16,7 +16,7 @@ const TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Bash", "WebSearch", "We
 const READ_ONLY = new Set(["Read", "Glob", "Grep", "WebSearch", "WebFetch"]);
 const BAD_SHELL = /[;&|`$<>()]/;
 
-const WEB_NOTE = `
+export const WEB_NOTE = `
 # Hanaseru Web
 本会话由 Hanaseru 的本地 Web 界面驱动。用户在浏览器里看你的文字（日语会自动加注音，你不要输出 <ruby> 或假名注音），
 可以点输入框旁的麦克风按钮用日语说话（浏览器语音识别），也可以打字。开场说明里不要提 Win+H，改说"点麦克风按钮说日语"。
@@ -32,7 +32,7 @@ export function claudePath() {
 
 // When this server is itself started from inside a Claude Code session, don't leak that session's
 // variables (host auth, gateway URL…) into the child: it must use the user's own login.
-function childEnv() {
+export function childEnv() {
   const env = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "hanaseru/0.1" };
   if (process.env.CLAUDECODE) for (const k of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC)/.test(k) && k !== "CLAUDE_AGENT_SDK_CLIENT_APP") delete env[k];
   return env;
@@ -59,7 +59,7 @@ export function checkTool(name, input = {}) {
   return `这个会话不能使用 ${name}。`;
 }
 
-function toolStatus(name, input = {}) {
+export function toolStatus(name, input = {}) {
   const cmd = String(input.command ?? "");
   const file = String(input.file_path ?? "");
   if (name === "Bash") {
@@ -120,6 +120,7 @@ const fastCapable = (model, models) => {
 export class AgentSession {
   constructor({ kind, company, minutes, mode }) {
     this.id = crypto.randomUUID();
+    this.engine = "claude";
     this.kind = kind; // "interview" | "prep" | "study"
     this.company = company;
     this.minutes = minutes;
@@ -142,8 +143,8 @@ export class AgentSession {
   }
 
   summary() {
-    const { id, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error } = this;
-    return { id, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error };
+    const { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error } = this;
+    return { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error };
   }
 
   emit(type, data) {
@@ -297,9 +298,7 @@ export class AgentSession {
           this.readFast(m);
           for (const b of this.messages) if (b.role === "assistant" && !b.done) this.finalize(b);
           this.flushCards();
-          const s = activeSession();
-          if (s?.id) this.interviewId = s.id;
-          const reviewReady = Boolean(this.interviewId && fs.existsSync(path.join(INTERVIEWS, this.interviewId, "review.md")));
+          const reviewReady = this.checkReview();
           const error = m.is_error ? (m.result || m.subtype) : null;
           this.meta({ state: "idle", status: null, reviewReady, error });
         } else if (m.type === "system" && m.subtype === "notification") {
@@ -318,12 +317,25 @@ export class AgentSession {
   announceCards(content) {
     for (const block of Array.isArray(content) ? content : []) {
       if (block.type !== "tool_result") continue;
-      const text = typeof block.content === "string" ? block.content : (block.content ?? []).map((c) => c.text ?? "").join("\n");
-      const ids = JSON.parse(text.match(/HANASERU_CARDS (\[.*\])/)?.[1] ?? "[]");
-      if (!ids.length) continue;
-      const cards = loadCards().filter((c) => ids.includes(c.id));
-      this.pendingCards.push(...cards);
+      this.collectCards(typeof block.content === "string" ? block.content : (block.content ?? []).map((c) => c.text ?? "").join("\n"));
     }
+  }
+  /** Pick up "HANASERU_CARDS [ids]" from a script's output. */
+  collectCards(output) {
+    // Only the script's own output line counts (not, say, its source printed by `cat`), and a bad match is ignored.
+    for (const [, json] of String(output ?? "").matchAll(/^HANASERU_CARDS (\[.*\])\s*$/gm)) {
+      let ids = [];
+      try { ids = JSON.parse(json); } catch { continue; }
+      if (!Array.isArray(ids) || !ids.length) continue;
+      const known = new Set(this.pendingCards.map((c) => c.id));
+      this.pendingCards.push(...loadCards().filter((c) => ids.includes(c.id) && !known.has(c.id)));
+    }
+  }
+  /** After an interview ends: remember its id and whether review.md exists yet. */
+  checkReview() {
+    const s = activeSession();
+    if (s?.id) this.interviewId = s.id;
+    return Boolean(this.interviewId && fs.existsSync(path.join(INTERVIEWS, this.interviewId, "review.md")));
   }
   flushCards() {
     if (!this.pendingCards.length) return;
