@@ -10,7 +10,7 @@ import { AgentSession, WEB_NOTE, childEnv, toolStatus } from "./agent.mjs";
 import { activeSession, clock } from "./clock.mjs";
 import { cli } from "./providers.mjs";
 import { modelPool } from "./models.mjs";
-import { KIND_ROLE, loadSettings } from "./settings.mjs";
+import { loadSettings } from "./settings.mjs";
 import { ROOT } from "./store.mjs";
 
 const CODEX_NOTE = `${WEB_NOTE}
@@ -35,7 +35,13 @@ export class CodexSession extends AgentSession {
   }
 
   async start(firstMessage) {
-    const r = loadSettings().agent[KIND_ROLE[this.kind] ?? "interviewer"];
+    await this.openThread();
+    this.enqueue(`${CODEX_NOTE}\n\n${translate(firstMessage)}`);
+  }
+
+  /** (Re)create the thread with the current role's model settings; resumes the same conversation when it exists. */
+  async openThread() {
+    const r = loadSettings().agent[this.role];
     const model = String(r.model).replace(/^codex:/, "");
     const entry = (await modelPool().catch(() => [])).find((m) => m.id === r.model);
     const fast = Boolean(r.fast && entry?.fast);
@@ -51,7 +57,7 @@ export class CodexSession extends AgentSession {
         ...(fast ? { service_tier: "priority" } : {}),
       },
     });
-    this.thread = codex.startThread({
+    const options = {
       workingDirectory: ROOT,
       sandboxMode: "workspace-write",
       approvalPolicy: "never",
@@ -59,10 +65,18 @@ export class CodexSession extends AgentSession {
       model: model || undefined,
       modelReasoningEffort: r.effort || undefined,
       webSearchMode: this.kind === "prep" ? "live" : "disabled",
-    });
+    };
+    this.thread = this.thread?.id ? codex.resumeThread(this.thread.id, options) : codex.startThread(options);
     this.fast.state = fast ? "on" : null;
     this.meta({ model: `codex · ${entry?.name && model ? entry.name : model || "默认"}` });
-    this.enqueue(`${CODEX_NOTE}\n\n${translate(firstMessage)}`);
+  }
+
+  /** Use the role's (changed) settings from the next message on; false if they point at Claude instead. */
+  async applyModel() {
+    if (!String(loadSettings().agent[this.role].model).startsWith("codex:")) return false;
+    if (this.running) this.reopen = true; // the current turn keeps its thread; drain() reopens before the next one
+    else await this.openThread();
+    return true;
   }
 
   send(text, { hidden = false } = {}) {
@@ -91,7 +105,9 @@ export class CodexSession extends AgentSession {
   async drain() {
     this.running = true;
     while (this.queue.length && this.state !== "closed") {
+      if (this.reopen) { this.reopen = false; await this.openThread(); }
       const input = this.queue.shift();
+      this.turnBubbles = [];
       this.abort = new AbortController();
       try {
         const { events } = await this.thread.runStreamed(input, { signal: this.abort.signal });
@@ -108,14 +124,18 @@ export class CodexSession extends AgentSession {
     const it = e.item;
     if (it?.type === "agent_message" && e.type !== "item.started") {
       const b = this.bubble(it.id);
+      if (!this.turnBubbles?.includes(b)) this.turnBubbles?.push(b);
       b.text = it.text;
       if (e.type === "item.completed") { this.finalize(b); if (this.status) this.meta({ status: null }); }
       else { b.done = false; this.emit("bubble", b); }
     } else if (it?.type === "command_execution") {
-      if (e.type === "item.started") this.meta({ status: toolStatus("Bash", { command: it.command }) });
+      if (e.type === "item.started") {
+        this.markAsides();
+        this.meta({ status: toolStatus("Bash", { command: it.command }) });
+      }
       if (e.type === "item.completed") {
         this.collectCards(it.aggregated_output);
-        if (/session\.mjs["']?\s+end/.test(it.command)) this.meta({ role: "review" });
+        if (/session\.mjs["']?\s+end/.test(it.command)) this.switchRole("review");
       }
     } else if (it?.type === "web_search" && e.type === "item.started") this.meta({ status: "联网搜索…" });
     else if (it?.type === "file_change" && e.type === "item.completed") this.meta({ status: "写入文件…" });
@@ -130,8 +150,17 @@ export class CodexSession extends AgentSession {
     }
   }
 
-  // Codex picks its model per thread; there is nothing to switch when the interview turns into the review.
-  async switchRole(role) { this.meta({ role }); }
+  /** Messages written before a tool call in the same turn are progress notes ("我先读取……"), not the reply. */
+  markAsides() {
+    for (const b of this.turnBubbles ?? []) if (!b.aside && b.done) { b.aside = true; this.emit("bubble", b); }
+    this.turnBubbles = [];
+  }
+
+  async switchRole(role) {
+    this.meta({ role });
+    // The review continues this conversation, so a Claude model chosen for "review" can't take over here.
+    if (!(await this.applyModel()) && role === "review") this.meta({ note: "复盘设置的是 Claude 模型，复盘接着面试的对话进行，所以继续用面试官的模型。" });
+  }
 
   close() {
     if (this.state === "closed") return;

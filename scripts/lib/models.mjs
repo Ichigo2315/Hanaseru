@@ -29,6 +29,7 @@ export async function modelPool({ fresh = false } = {}) {
       id: `claude:${m.value === "default" ? "" : m.value}`,
       engine: "claude",
       model: m.value === "default" ? "" : m.value,
+      resolved: m.resolved ?? m.value, // the full id Claude Code reports while running, e.g. claude-sonnet-5-5
       name: m.value === "default" ? "默认（跟随 Claude Code 设置）" : (m.name ?? m.value),
       efforts: m.efforts ?? [],
       defaultEffort: null,
@@ -46,6 +47,7 @@ export async function modelPool({ fresh = false } = {}) {
           id: `codex:${m.slug}`,
           engine: "codex",
           model: m.slug,
+          resolved: m.slug,
           name: m.display_name ?? m.slug,
           efforts: (m.supported_reasoning_levels ?? []).map((l) => l.effort ?? l).filter(Boolean),
           defaultEffort: m.default_reasoning_level ?? null,

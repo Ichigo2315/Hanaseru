@@ -20,6 +20,8 @@
 //   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, question }
 //   POST /api/agent/send  { text, ch }
 //   POST /api/agent/close { ch }
+//   POST /api/agent/model { ch, role?, settings }  change a role's model from the chat page; applied to the running
+//                                               session from its next message when it is on the same engine
 //   POST /api/cards/delete { id }               remove a card from the library
 //   GET  /api/settings · POST /api/settings · GET /api/models
 //   GET  /api/providers                         Claude Code / Codex: installed, version, logged in, login in progress
@@ -40,7 +42,7 @@ import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "
 import { MAX_BYTES, asrStatus, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
-import { KIND_ROLE, loadSettings, saveSettings } from "./lib/settings.mjs";
+import { KIND_ROLE, ROLES, loadSettings, saveSettings } from "./lib/settings.mjs";
 
 const PROVIDERS = ["claude", "codex"];
 import { DATA, INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
@@ -207,6 +209,18 @@ async function route(req, url) {
       if (!String(text ?? "").trim()) throw Object.assign(new Error("内容为空"), { status: 400 });
       agent.send(String(text).slice(0, 4000));
       return agent.summary();
+    }
+    if (p === "/api/agent/model") {
+      const { ch, role, settings: patch } = await readBody(req);
+      const session = sessions[channelOf(ch)];
+      const live = session && session.state !== "closed" && session.state !== "error" ? session : null;
+      const r = role ?? live?.role ?? (channelOf(ch) === "study" ? "study" : "interviewer");
+      if (!ROLES.includes(r)) throw Object.assign(new Error("unknown role"), { status: 400 });
+      const saved = saveSettings({ agent: { [r]: patch ?? {} } });
+      // true: the running session uses it from its next message; false: it's on the other engine, so only a new
+      // session can use it; null: nothing running for this role.
+      const applied = live && live.role === r ? await live.applyModel() : null;
+      return { agent: saved.agent, role: r, applied, engine: live?.engine ?? null };
     }
     if (p === "/api/agent/close") {
       sessions[channelOf((await readBody(req)).ch)]?.close();

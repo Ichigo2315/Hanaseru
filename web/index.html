@@ -383,6 +383,13 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .mic-perm { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin: 6px 0; border-radius: 10px; background: var(--surface-2); font-size: 13px; color: var(--muted); }
 .mic-perm span { flex: 1 1 240px; }
 .role-box select optgroup { font-weight: 600; }
+.model-chip { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 12.5px; }
+.model-chip:hover, .model-chip:focus-visible { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--ink); }
+.model-pop { margin: 0 0 14px; padding: 12px 16px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.model-pop-head { display: flex; align-items: baseline; gap: 10px; }
+.model-pop-head .link-btn { margin-left: auto; }
+.model-pop .role-box { border: 0; padding: 0; margin: 8px 0 0; }
+.msg.aside { background: none; border: 0; color: var(--faint); font-size: 13px; padding: 0 4px; line-height: 1.7; }
 .role-engine { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-left: 6px; background: var(--surface-2); color: var(--muted); }
 .role-warn { font-size: 12.5px; color: var(--hard); }
 @media (max-width: 720px) {
@@ -636,12 +643,13 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
       <div class="chat-head">
         <h2 id="chat-title"></h2>
         <span class="chip" id="chat-role"></span>
-        <span class="chip" id="chat-model" title="本次实际使用的模型（以 Claude Code 返回为准）"></span>
+        <button class="chip model-chip" id="chat-model" type="button" title="点击调整模型和参数"></button>
         <span class="chip" id="chat-fast" hidden></span>
         <button class="icon-btn" id="btn-autoread" aria-pressed="false" title="自动朗读面试官的日语">朗读</button>
         <button class="icon-btn danger" id="btn-interrupt" title="提前结束面试，直接复盘">中断</button>
         <button class="icon-btn" id="btn-close" title="结束这个会话，回到开始页">结束会话</button>
       </div>
+      <div class="model-pop" id="chat-model-pop" hidden></div>
       <div class="timer" id="timer" hidden>
         <div class="timer-line"><span id="timer-phase"></span><span id="timer-text"></span></div>
         <div class="bar"><i id="timer-bar"></i></div>
@@ -663,10 +671,11 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   <section id="view-study" hidden>
     <div class="chat-head">
       <h2>自由会话</h2>
-      <span class="chip" id="st-model" title="本次实际使用的模型（以 Claude Code 返回为准）" hidden></span>
+      <button class="chip model-chip" id="st-model" type="button" title="点击调整模型和参数"></button>
       <button class="icon-btn" id="st-cards" title="在卡组里查看自由会话生成的卡片">会话卡片</button>
       <button class="icon-btn" id="st-new" title="清空对话，开始新的学习" hidden>新对话</button>
     </div>
+    <div class="model-pop" id="st-model-pop" hidden></div>
     <div class="study-intro" id="st-intro">
       <p>想问什么都可以：单词、文法、敬语、某句话日语怎么说、近义词有什么区别……AI 讲解完会把知识点做成卡片（每张都带例句），直接加入卡片库，在「复习」里练。</p>
       <div class="ex-qs" id="st-examples">
@@ -1429,55 +1438,108 @@ function roleSummary(role) {
   const m = modelEntry(r.model);
   return `${ROLE_NAMES[role]}：${ENGINE_LABEL[m.engine]} · ${m.model ? m.name : "默认模型"}${r.effort ? " · " + r.effort : ""}${r.thinking === "disabled" ? " · 不思考" : ""}${r.fast && (m.fast || !models) ? " · ↯ fast" : ""}`;
 }
+/** Model fields of one role: shared by the settings page and the chat pages' model panel. */
+function roleFieldsHtml(role) {
+  const r = agentSettings[role];
+  const m = modelEntry(r.model);
+  const ivEngine = modelEntry(agentSettings.interviewer.model).engine;
+  const groups = ["claude", "codex"].map((eng) => {
+    const list = models.filter((x) => x.engine === eng);
+    const off = engineState && !engineState[eng]?.loggedIn ? "（未登录）" : "";
+    return `<optgroup label="${ENGINES[eng].name}${off}">${list.map((x) => `<option value="${esc(x.id)}"${x.id === r.model ? " selected" : ""}>${esc(x.name)}</option>`).join("") || "<option disabled>没有读到模型</option>"}</optgroup>`;
+  }).join("") + (m.unknown ? `<option value="${esc(r.model)}" selected>${esc(m.name)}（当前列表里没有）</option>` : "");
+  const efforts = m.efforts.length ? `<label class="field">思考强度<select data-k="effort"><option value="">默认${m.defaultEffort ? `（${esc(m.defaultEffort)}）` : ""}</option>${m.efforts.map((v) => `<option value="${esc(v)}"${v === r.effort ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : "";
+  const thinking = m.engine === "claude" ? `<label class="field">扩展思考<select data-k="thinking"><option value="">默认（自适应）</option><option value="disabled"${r.thinking === "disabled" ? " selected" : ""}>关闭</option></select></label>` : "";
+  const warn = [
+    engineState && !engineState[m.engine]?.loggedIn ? `需要先登录 ${ENGINES[m.engine].account}（设置 → 账号与 AI 引擎）。` : "",
+    role === "review" && m.engine !== ivEngine ? "复盘接着面试的对话进行，必须和面试官用同一个引擎；现在不一致，复盘会继续用面试官的模型。" : "",
+  ].filter(Boolean).map((t) => `<div class="role-warn">${esc(t)}</div>`).join("");
+  return `<div class="role-grid">
+      <label class="field">模型<select data-k="model">${groups}</select></label>
+      ${efforts}${thinking}
+    </div>
+    ${warn}
+    ${role === "prep" && m.engine === "claude" ? `<label class="field" style="max-width:200px">最多轮数<input type="number" data-k="maxTurns" min="1" max="200" value="${r.maxTurns ?? ""}" placeholder="不限"></label><div class="help">一次调研最多调用工具多少轮（搜索、读网页、写文件各算一轮），留空不限。</div>` : ""}
+    <label class="fast-row"><input type="checkbox" data-k="fast"${r.fast && m.fast ? " checked" : ""}${m.fast ? "" : " disabled"}>
+      <span>fast mode <span class="help">${m.fast ? esc(m.fastNote || "输出更快，用量更多。") : "这个模型不支持 fast mode。"}</span></span></label>`;
+}
+/** Settings patch for a changed field; switching model also drops options the new model doesn't have. */
+function rolePatch(role, el) {
+  const k = el.dataset.k;
+  const v = el.type === "checkbox" ? el.checked : k === "maxTurns" ? (el.value ? Number(el.value) : null) : el.value;
+  const patch = { [k]: v };
+  if (k === "model") {
+    const next = modelEntry(v);
+    if (!next.fast) patch.fast = false;
+    if (!next.efforts.includes(agentSettings[role].effort)) patch.effort = "";
+    if (next.engine !== "claude") patch.thinking = "";
+  }
+  return patch;
+}
 async function renderModelSettings(fresh = false) {
   const box = $("#model-settings");
   try {
     await loadAgentSettings();
     if (!models || fresh) { box.innerHTML = '<p class="help">正在读取 Claude Code 和 Codex 的模型列表…</p>'; await loadModels(fresh); }
   } catch (e) { box.innerHTML = `<p class="help">${esc(e.message)}</p>`; return; }
-  const ivEngine = modelEntry(agentSettings.interviewer.model).engine;
-  box.innerHTML = Object.keys(ROLE_NAMES).map((role) => {
-    const r = agentSettings[role];
-    const m = modelEntry(r.model);
-    const groups = ["claude", "codex"].map((eng) => {
-      const list = models.filter((x) => x.engine === eng);
-      const off = engineState && !engineState[eng]?.loggedIn ? "（未登录）" : "";
-      return `<optgroup label="${ENGINES[eng].name}${off}">${list.map((x) => `<option value="${esc(x.id)}"${x.id === r.model ? " selected" : ""}>${esc(x.name)}</option>`).join("") || "<option disabled>没有读到模型</option>"}</optgroup>`;
-    }).join("") + (m.unknown ? `<option value="${esc(r.model)}" selected>${esc(m.name)}（当前列表里没有）</option>` : "");
-    const efforts = m.efforts.length ? `<label class="field">思考强度<select data-k="effort"><option value="">默认${m.defaultEffort ? `（${esc(m.defaultEffort)}）` : ""}</option>${m.efforts.map((v) => `<option value="${esc(v)}"${v === r.effort ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : "";
-    const thinking = m.engine === "claude" ? `<label class="field">扩展思考<select data-k="thinking"><option value="">默认（自适应）</option><option value="disabled"${r.thinking === "disabled" ? " selected" : ""}>关闭</option></select></label>` : "";
-    const warn = [
-      engineState && !engineState[m.engine]?.loggedIn ? `需要先登录 ${ENGINES[m.engine].account}（上面「账号与 AI 引擎」）。` : "",
-      role === "review" && m.engine !== ivEngine ? "复盘接着面试的对话进行，必须和面试官用同一个引擎；现在不一致，复盘会继续用面试官的模型。" : "",
-    ].filter(Boolean).map((t) => `<div class="role-warn">${esc(t)}</div>`).join("");
-    return `<div class="role-box" data-role="${role}">
-      <h3>${ROLE_NAMES[role]}<span class="role-engine">${ENGINE_LABEL[m.engine]}</span> <span class="help">${ROLE_HELP[role]}</span></h3>
-      <div class="role-grid">
-        <label class="field">模型<select data-k="model">${groups}</select></label>
-        ${efforts}${thinking}
-      </div>
-      ${warn}
-      ${role === "prep" && m.engine === "claude" ? `<label class="field" style="max-width:200px">最多轮数<input type="number" data-k="maxTurns" min="1" max="200" value="${r.maxTurns ?? ""}" placeholder="不限"></label><div class="help">一次调研最多调用工具多少轮（搜索、读网页、写文件各算一轮），留空不限。</div>` : ""}
-      <label class="fast-row"><input type="checkbox" data-k="fast"${r.fast && m.fast ? " checked" : ""}${m.fast ? "" : " disabled"}>
-        <span>fast mode <span class="help">${m.fast ? esc(m.fastNote || "输出更快，用量更多。") : "这个模型不支持 fast mode。"}</span></span></label>
-    </div>`;
-  }).join("") + '<p class="help">思考强度越高越仔细，也越慢、用量越多。扩展思考只有 Claude 有，关闭后回复更快。fast mode 会多消耗用量。</p>';
+  box.innerHTML = Object.keys(ROLE_NAMES).map((role) => `<div class="role-box" data-role="${role}">
+      <h3>${ROLE_NAMES[role]}<span class="role-engine">${ENGINE_LABEL[modelEntry(agentSettings[role].model).engine]}</span> <span class="help">${ROLE_HELP[role]}</span></h3>
+      ${roleFieldsHtml(role)}
+    </div>`).join("") + '<p class="help">思考强度越高越仔细，也越慢、用量越多。扩展思考只有 Claude 有，关闭后回复更快。fast mode 会多消耗用量。</p>';
   box.querySelectorAll("[data-role] [data-k]").forEach((el) => (el.onchange = async () => {
     const role = el.closest("[data-role]").dataset.role;
-    const k = el.dataset.k;
-    const v = el.type === "checkbox" ? el.checked : k === "maxTurns" ? (el.value ? Number(el.value) : null) : el.value;
-    const patch = { [k]: v };
-    if (k === "model") {
-      const next = modelEntry(v);
-      if (!next.fast) patch.fast = false;
-      if (!next.efforts.includes(agentSettings[role].effort)) patch.effort = "";
-      if (next.engine !== "claude") patch.thinking = "";
-    }
     try {
-      agentSettings = (await api("/api/settings", { agent: { [role]: patch } })).agent;
+      agentSettings = (await api("/api/settings", { agent: { [role]: rolePatch(role, el) } })).agent;
       renderModelSettings();
       renderModelLines();
       renderEngines();
+    } catch (e) { toast("保存失败：" + e.message); }
+  }));
+}
+
+// ---------- model panel on the chat pages (click the model chip) ----------
+/** "Claude · Sonnet 5.5" for a running session (its reported model) or, without one, the role's setting. */
+function modelLabel(session, role) {
+  if (session?.model) {
+    if (session.engine === "codex") return session.model.replace(/^codex/, "Codex");
+    const hit = models?.find((m) => m.engine === "claude" && m.resolved === session.model);
+    return `Claude · ${hit?.name ?? prettyModel(session.model)}`;
+  }
+  const m = modelEntry(agentSettings?.[role]?.model);
+  return `${ENGINE_LABEL[m.engine]} · ${m.model ? m.name : "默认"}`;
+}
+async function toggleModelPop(pop, ch, role) {
+  if (!pop.hidden) { pop.hidden = true; return; }
+  pop.hidden = false;
+  pop.innerHTML = '<p class="help">正在读取模型列表…</p>';
+  try {
+    await loadAgentSettings();
+    if (!models) await loadModels();
+    if (!engineState) await loadEngines().catch(() => {});
+  } catch (e) { pop.innerHTML = `<p class="help">${esc(e.message)}</p>`; return; }
+  renderModelPop(pop, ch, role);
+}
+function renderModelPop(pop, ch, role) {
+  pop.innerHTML = `<div class="model-pop-head"><b>${ROLE_NAMES[role]}的模型</b><span class="help">改动也会保存到设置里</span><button class="link-btn" type="button" data-close>收起</button></div>
+    <div class="role-box" data-role="${role}">${roleFieldsHtml(role)}</div>`;
+  pop.querySelector("[data-close]").onclick = () => { pop.hidden = true; };
+  pop.querySelectorAll("[data-k]").forEach((el) => (el.onchange = async () => {
+    try {
+      const res = await api("/api/agent/model", { ch, role, settings: rolePatch(role, el) });
+      agentSettings = res.agent;
+      renderModelPop(pop, ch, role);
+      renderModelLines();
+      renderEngineBanner();
+      const m = modelEntry(res.agent[role].model);
+      const name = `${ENGINE_LABEL[m.engine]} · ${m.model ? m.name : "默认"}`;
+      if (res.applied === true) toast(`已切换为 ${name}，从下一条消息开始生效`);
+      else if (res.applied === false && ch === "study") {
+        if (confirm(`现在的对话在 ${ENGINE_LABEL[res.engine]} 上进行，换成 ${name} 需要开始新对话（之前的内容不会带过去）。现在开始新对话吗？`)) { pop.hidden = true; await newStudyChat(); }
+        else toast(`已保存，下一次新对话用 ${name}`);
+      } else if (res.applied === false) toast(`进行中的会话不能换引擎，${name} 从下一场开始生效`);
+      else toast(`已保存，下一次开始时用 ${name}`);
+      studyRender(false);
+      if (iv.session) renderChat(false);
     } catch (e) { toast("保存失败：" + e.message); }
   }));
 }
@@ -1618,9 +1680,9 @@ function renderBubble(b) {
   }
   if (b.role === "assistant" && !b.text.trim()) { el.hidden = true; return; }
   el.hidden = false;
-  el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}`;
+  el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}${b.aside ? " aside" : ""}`;
   if (b.role === "assistant") {
-    el.innerHTML = b.done ? speakBtn(japaneseOnly(b.text), "sm") + renderMarkdown(b.ruby ?? b.text) : esc(b.text);
+    el.innerHTML = b.done ? (b.aside ? "" : speakBtn(japaneseOnly(b.text), "sm")) + renderMarkdown(b.ruby ?? b.text) : esc(b.text);
   } else el.textContent = b.text;
   if (stick) window.scrollTo({ top: document.body.scrollHeight });
 }
@@ -1634,7 +1696,7 @@ function renderChat(full) {
   if (full) { $("#msgs").innerHTML = ""; iv.nodes.clear(); iv.messages.forEach(renderBubble); }
   $("#chat-title").textContent = s.kind === "interview" ? `${s.company} · ${s.minutes} 分钟 · ${s.mode}` : `调研：${s.company}`;
   $("#chat-role").textContent = ROLE_NAMES[s.role];
-  $("#chat-model").textContent = s.model ? prettyModel(s.model) : "模型…";
+  $("#chat-model").textContent = (s.model ? modelLabel(s) : "模型…") + " ▾";
   const fast = $("#chat-fast");
   fast.hidden = !s.fast.requested && s.fast.state !== "on";
   fast.className = "chip" + (s.fast.state === "on" ? " fast-on" : "");
@@ -2115,7 +2177,7 @@ function studyBubble(b) {
   }
   if (b.role === "assistant" && !b.text.trim()) { el.hidden = true; return; }
   el.hidden = false;
-  el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}`;
+  el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}${b.aside ? " aside" : ""}`;
   if (b.role === "cards") el.innerHTML = `<div class="study-cards">${b.cards.map(studyCardHtml).join("")}</div>`;
   else if (b.role === "assistant") el.innerHTML = b.done ? renderMarkdown(b.ruby ?? b.text) : esc(b.text);
   else el.textContent = b.text;
@@ -2127,8 +2189,7 @@ function studyRender(full) {
   if (full) { $("#st-msgs").innerHTML = ""; st.nodes.clear(); if (active) st.messages.forEach(studyBubble); }
   $("#st-intro").hidden = active && st.messages.some((m) => m.role === "user");
   $("#st-new").hidden = !active;
-  $("#st-model").hidden = !s?.model;
-  $("#st-model").textContent = s?.model ? prettyModel(s.model) : "";
+  $("#st-model").textContent = modelLabel(active ? s : null, "study") + " ▾";
   const busy = active && (s.state === "busy" || s.state === "starting");
   $("#st-typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ?? "思考中…")}` : "";
   $("#st-send").disabled = busy;
@@ -2167,13 +2228,18 @@ $("#st-examples").onclick = (e) => {
   const q = e.target.closest(".ex-q");
   if (q) { stInput.value = q.textContent; stAutosize(); $("#st-composer").requestSubmit(); }
 };
-$("#st-new").onclick = async () => {
-  if (st.session?.state === "busy" && !confirm("AI 还在回答，确定开始新对话吗？")) return;
+async function newStudyChat() {
   await api("/api/agent/close", { ch: "study" }).catch(() => {});
   st.session = null;
   st.messages = [];
   studyRender(true);
+}
+$("#st-new").onclick = async () => {
+  if (st.session?.state === "busy" && !confirm("AI 还在回答，确定开始新对话吗？")) return;
+  await newStudyChat();
 };
+$("#st-model").onclick = () => toggleModelPop($("#st-model-pop"), "study", "study");
+$("#chat-model").onclick = () => toggleModelPop($("#chat-model-pop"), "main", iv.session?.role ?? "interviewer");
 $("#st-cards").onclick = () => {
   for (const k of FILTER_KEYS) cf[k] = "";
   cf.source = "study";
@@ -2291,6 +2357,8 @@ document.addEventListener("keydown", (e) => {
 applySettings();
 refreshStats();
 loadAgentSettings().then(() => loadEngines()).catch(() => {}); // shows the "connect an AI" banner for a fresh install
+// Model names for the chat chips and summaries (the list takes a few seconds the first time).
+loadAgentSettings().then(() => loadModels()).then(() => { studyRender(false); if (iv.session) renderChat(false); }).catch(() => {});
 
 // The page is always the newest index.html, the server only reloads its code on restart: offer that when needed.
 async function checkServer() {

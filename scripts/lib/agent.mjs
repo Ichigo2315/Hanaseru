@@ -242,10 +242,22 @@ export class AgentSession {
   async switchRole(role) {
     if (this.role === role) return;
     this.role = role;
-    const next = loadSettings().agent[role];
+    await this.applyModel();
+  }
+
+  /**
+   * Re-read the current role's model settings and use them from the next message on (the interview turning into
+   * the review, or the user changing the model from the chat page). Returns false when the role's model belongs
+   * to the other engine: this conversation can't move there.
+   */
+  async applyModel() {
+    const next = loadSettings().agent[this.role];
     // The review continues this conversation, so it stays on this engine: a Codex model chosen for "review"
-    // can't take over a Claude interview. Keep the interviewer's model in that case.
-    if (String(next.model).startsWith("codex:")) { this.meta({ note: "复盘设置的是 Codex 模型，复盘接着面试的对话进行，所以继续用面试官的模型。" }); return; }
+    // can't take over a Claude interview. Keep the current model in that case.
+    if (String(next.model).startsWith("codex:")) {
+      if (this.role === "review") this.meta({ note: "复盘设置的是 Codex 模型，复盘接着面试的对话进行，所以继续用面试官的模型。" });
+      return false;
+    }
     const models = await supportedModels().catch(() => null);
     const r = this.roleOptions(next, models);
     this.fast.requested = r.fast;
@@ -255,8 +267,9 @@ export class AgentSession {
       await this.q.applyFlagSettings({ fastMode: r.fast, effortLevel: r.effort ?? null });
       await this.q.setMaxThinkingTokens(r.thinking ? 0 : null);
     } catch (e) {
-      console.error("switch role:", e.message);
+      console.error("apply model:", e.message);
     }
+    return true;
   }
 
   readFast(m) {
