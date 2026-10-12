@@ -23,6 +23,7 @@
   --good: #2e7a4c;
   --easy: #2d68a8;
   --rt: #7b7468;
+  --t-expression: #2b6f8e; --t-vocab: #3d7a37; --t-grammar: #7349a0; --t-keigo: #a5512a;
   --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 6px 24px rgb(40 30 10 / 6%);
   --radius: 14px;
   --font-zh: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
@@ -34,7 +35,7 @@
   :root:not([data-theme="light"]) {
     --bg: #131417; --surface: #1c1e23; --surface-2: #25282f; --ink: #ebe7df; --muted: #a29c91; --faint: #767168;
     --line: #31343c; --accent: #93acea; --accent-soft: #263150; --on-accent: #0f1320;
-    --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194;
+    --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194; --t-expression: #7cc0dd; --t-vocab: #8fcf86; --t-grammar: #c2a0ea; --t-keigo: #e8a07a;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 25%);
     color-scheme: dark;
   }
@@ -42,7 +43,7 @@
 :root[data-theme="dark"] {
   --bg: #131417; --surface: #1c1e23; --surface-2: #25282f; --ink: #ebe7df; --muted: #a29c91; --faint: #767168;
   --line: #31343c; --accent: #93acea; --accent-soft: #263150; --on-accent: #0f1320;
-  --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194;
+  --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194; --t-expression: #7cc0dd; --t-vocab: #8fcf86; --t-grammar: #c2a0ea; --t-keigo: #e8a07a;
   --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 25%);
   color-scheme: dark;
 }
@@ -103,6 +104,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 120px; }
 .chip.due { background: color-mix(in srgb, var(--again) 14%, transparent); color: var(--again); }
 .muted { color: var(--muted); }
 .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+.empty a { color: var(--accent); }
 .empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 6px; }
 
 .btn {
@@ -198,23 +200,90 @@ label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 /* ---------- cards ---------- */
 .filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .chip.unreviewed { background: color-mix(in srgb, var(--hard) 16%, transparent); color: var(--hard); }
-.result-count { font-size: 13px; color: var(--muted); margin: 10px 2px; }
-.card-list { display: grid; gap: 8px; }
-.item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.item[open] { box-shadow: var(--shadow); }
+.list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 2px; }
+.list-bar .result-count { margin: 0; }
+.seg button svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+.type-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--type); white-space: nowrap; }
+.type-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--type); }
+.status { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.status.st-new { color: var(--accent); font-weight: 600; }
+.status.st-due { color: var(--again); font-weight: 600; }
+.status.st-review { color: var(--good); }
+.status.st-browse { color: var(--faint); }
+
+/* list */
+.card-list { display: grid; gap: 6px; }
+.item { --type: var(--faint); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: inset 3px 0 0 var(--type); }
+.item[open] { box-shadow: inset 3px 0 0 var(--type), var(--shadow); }
 .item summary {
-  list-style: none; cursor: pointer; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center;
+  list-style: none; cursor: pointer; padding: 6px 12px 6px 16px; border-radius: 12px;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 200px 14px; gap: 0 16px; align-items: center;
 }
+.item summary:hover { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
 .item summary::-webkit-details-marker { display: none; }
-.item .jp { font-size: 18px; line-height: 1.9; }
-.item .mean { color: var(--muted); font-size: 13.5px; grid-column: 1; }
-.item .side { grid-row: 1 / span 2; grid-column: 2; display: grid; justify-items: end; gap: 4px; }
-.item .body { padding: 2px 14px 14px; display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; margin: 0 0; }
-.item .body .prompt-line { font-size: 14px; }
+.item summary::after {
+  content: ""; width: 7px; height: 7px; border: solid var(--faint); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px); transition: transform .15s; justify-self: center;
+}
+.item[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+.item .jp { font: 18px/2 var(--font-ja); min-width: 0; }
+.item .mean { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.item .side { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.item .body { padding: 14px 16px 16px 18px; display: grid; gap: 12px; border-top: 1px solid var(--line); }
+.item .body .prompt-line, .card-detail .prompt-line { font-size: 14px; }
 .item .body .example .jp { font-size: 16px; }
+
+/* grid */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.tile {
+  --type: var(--faint); position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
+  min-height: 156px; padding: 14px 14px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.tile::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--type); }
+.tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--type) 45%, var(--line)); }
+.tile-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.tile-top .chips { gap: 4px; }
+.tile-jp {
+  font: 500 22px/2 var(--font-ja-serif); letter-spacing: .01em; margin-top: 2px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.tile-jp.long { font-size: 17px; }
+.tile-mean { color: var(--muted); font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tile-ex {
+  margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--faint); font: 12.5px/1.6 var(--font-ja);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+
+/* card detail dialog (grid view) */
+dialog.card-dialog { width: min(640px, calc(100vw - 32px)); padding: 0; }
+.cd-head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 10px 12px 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.cd-head .cd-pos { margin-left: auto; font-size: 12px; color: var(--muted); padding: 0 6px; }
+.card-detail { --type: var(--faint); padding: 18px 22px 22px; display: grid; gap: 16px; }
+.card-detail .headword .jp { font-size: clamp(26px, 5vw, 34px); }
+
+@media (max-width: 720px) {
+  .item summary { grid-template-columns: minmax(0, 1fr) auto 14px; padding: 6px 10px 8px 14px; }
+  .item .jp { grid-column: 1; }
+  .item .side { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .item summary::after { grid-column: 3; grid-row: 1 / span 2; }
+  .item .mean { grid-column: 1; grid-row: 2; }
+  .card-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .tile { min-height: 132px; padding: 12px 11px 10px; }
+  .tile-jp { font-size: 19px; }
+  .tile-jp.long { font-size: 15px; }
+  .tile-ex { display: none; }
+  .card-detail { padding: 16px 16px 20px; }
+}
 
 /* ---------- reviews ---------- */
 .reviews { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.reviews.no-list { grid-template-columns: minmax(0, 1fr); }
+.reviews.no-list .iv-list { display: none; }
 .iv-list { display: grid; gap: 6px; position: sticky; top: 76px; }
 .iv-list a {
   display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: inherit; border: 1px solid transparent;
@@ -360,7 +429,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   .iv-list { position: static; }
   .reviews.reading .iv-list { display: none; }
   .reviews.reading .back-link { display: inline-block; }
-  .reviews:not(.reading) .doc-pane { display: none; }
+  .reviews:not(.reading):not(.no-list) .doc-pane { display: none; }
   .doc { padding: 18px 16px; }
   .iv-forms { grid-template-columns: 1fr; }
   .panel { padding: 16px; }
@@ -467,7 +536,13 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
         <option value="no">未校对</option>
       </select>
     </div>
-    <div class="result-count" id="card-count"></div>
+    <div class="list-bar">
+      <div class="result-count" id="card-count"></div>
+      <div class="seg" id="seg-view" role="group" aria-label="布局">
+        <button type="button" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>列表</button>
+        <button type="button" data-v="grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>宫格</button>
+      </div>
+    </div>
     <div class="card-list" id="card-list"></div>
   </section>
 
@@ -500,6 +575,17 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
     <button class="btn danger" id="btn-shutdown" title="停止本地服务（进行中的面试会结束）">退出服务</button>
     <button class="btn" id="settings-close">完成</button>
   </div>
+</dialog>
+
+<dialog id="card-dialog" class="card-dialog" aria-label="卡片详情">
+  <div class="cd-head">
+    <span id="cd-type"></span>
+    <span class="cd-pos" id="cd-pos"></span>
+    <button class="icon-btn" id="cd-prev" title="上一张（←）" aria-label="上一张">‹</button>
+    <button class="icon-btn" id="cd-next" title="下一张（→）" aria-label="下一张">›</button>
+    <button class="icon-btn" id="cd-close" title="关闭（Esc）" aria-label="关闭">✕</button>
+  </div>
+  <div class="card-detail" id="cd-body"></div>
 </dialog>
 
 <script>
@@ -846,27 +932,94 @@ async function loadCards() {
   const st = (c) => (isStudy(c) ? c.srs.state : -1);
   if (cf.state) cards = cards.filter((c) => (cf.state === "browse" ? !isStudy(c) : cf.state === "due" ? isDue(c) : cf.state === "new" ? st(c) === 0 : cf.state === "review" ? st(c) === 2 : st(c) === 1 || st(c) === 3));
   if (cf.reviewed) cards = cards.filter((c) => (cf.reviewed === "no" ? c.reviewed === false : c.reviewed !== false));
-  $("#card-count").textContent = `${cards.length} 张卡片`;
-  $("#card-list").innerHTML = cards.length ? cards.map(cardItem).join("") : '<div class="empty"><b>没有找到卡片</b>换个关键词或筛选条件试试。</div>';
+  shownCards = cards;
+  renderCardResults();
+}
+
+// List (expandable rows) or grid (tiles that open a detail dialog); the choice is remembered.
+let cardView = store.get("cardView", "list");
+let shownCards = [];
+function renderCardResults() {
+  for (const b of $("#seg-view").children) b.setAttribute("aria-pressed", String(b.dataset.v === cardView));
+  const list = $("#card-list");
+  list.className = cardView === "grid" ? "card-grid" : "card-list";
+  $("#card-count").textContent = `${shownCards.length} 张卡片`;
+  list.innerHTML = shownCards.length
+    ? shownCards.map(cardView === "grid" ? cardTile : cardItem).join("")
+    : '<div class="empty" style="grid-column:1/-1"><b>没有找到卡片</b>换个关键词或筛选条件试试。</div>';
+}
+$("#seg-view").onclick = (e) => {
+  const b = e.target.closest("button[data-v]");
+  if (!b || b.dataset.v === cardView) return;
+  cardView = b.dataset.v;
+  store.set("cardView", cardView);
+  renderCardResults();
+};
+
+const typeVar = (c) => `--type: var(--t-${esc(c.type ?? "card")}, var(--faint))`;
+const typeTag = (c) => `<span class="type-tag">${esc(typeName(c.type ?? "card"))}</span>`;
+function cardStatus(c) {
+  const st = isStudy(c) ? c.srs.state : -1;
+  const [cls, label, title] = st < 0 ? ["browse", "仅浏览", "只浏览，不进入复习"] : st === 0 ? ["new", "新卡"] : isDue(c) ? ["due", "到期"]
+    : [st === 2 ? "review" : "learning", `${STATE_NAMES[st]} · ${until(c.srs.due)}后`];
+  return (c.reviewed === false ? '<span class="chip unreviewed" title="这张卡还没有人工校对">未校对</span>' : "") +
+    `<span class="status st-${cls}"${title ? ` title="${title}"` : ""}>${label}</span>`;
+}
+function cardDetails(c) {
+  return `<div class="prompt-line"><span class="section-label">提示　</span>${esc(c.prompt ?? "")}</div>
+    ${answerHtml(c, { headword: false })}
+    ${c.meaning_en ? `<div class="muted" style="font-size:13px" lang="en">EN: ${esc(c.meaning_en)}</div>` : ""}
+    <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}<span class="chip">${esc(c.id)}</span>${/^https?:\/\//.test(c.source_url ?? "") ? `<a class="chip" href="${esc(c.source_url)}" target="_blank" rel="noopener">来源</a>` : ""}</div>`;
 }
 function cardItem(c) {
-  const st = isStudy(c) ? c.srs.state : -1;
-  const status = (c.reviewed === false ? '<span class="chip unreviewed" title="这张卡还没有人工校对">未校对</span>' : "") +
-    (st < 0 ? '<span class="chip" title="只浏览，不进入复习">仅浏览</span>' : st === 0 ? '<span class="chip new">新卡</span>' : isDue(c) ? '<span class="chip due">到期</span>' : `<span class="chip">${STATE_NAMES[st]} · ${until(c.srs.due)}后</span>`);
-  return `<details class="item">
+  return `<details class="item" style="${typeVar(c)}">
     <summary>
       <span class="jp" lang="ja">${safeHtml(c.ruby)}</span>
-      <span class="side">${status}<span class="chip">${esc(typeName(c.type ?? "card"))}</span></span>
       <span class="mean">${esc(c.meaning)}</span>
+      <span class="side">${typeTag(c)}${cardStatus(c)}</span>
     </summary>
-    <div class="body">
-      <div class="prompt-line"><span class="section-label">提示　</span>${esc(c.prompt ?? "")}</div>
-      ${answerHtml(c, { headword: false })}
-      ${c.meaning_en ? `<div class="muted" style="font-size:13px" lang="en">EN: ${esc(c.meaning_en)}</div>` : ""}
-      <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}<span class="chip">${esc(c.id)}</span>${/^https?:\/\//.test(c.source_url ?? "") ? `<a class="chip" href="${esc(c.source_url)}" target="_blank" rel="noopener">来源</a>` : ""}</div>
-    </div>
+    <div class="body">${cardDetails(c)}</div>
   </details>`;
 }
+function cardTile(c, i) {
+  const long = plainJp(c.jp).length > 8 ? " long" : "";
+  return `<button type="button" class="tile" data-i="${i}" style="${typeVar(c)}">
+    <span class="tile-top">${typeTag(c)}<span class="chips">${cardStatus(c)}</span></span>
+    <span class="tile-jp${long}" lang="ja">${safeHtml(c.ruby)}</span>
+    <span class="tile-mean">${esc(c.meaning)}</span>
+    ${c.example ? `<span class="tile-ex" lang="ja">${esc(plainJp(c.example.jp))}</span>` : ""}
+  </button>`;
+}
+
+let detailIndex = -1;
+function openCard(i) {
+  const c = shownCards[i];
+  if (!c) return;
+  detailIndex = i;
+  const d = $("#card-dialog");
+  d.style.cssText = typeVar(c);
+  $("#cd-type").innerHTML = typeTag(c) + " " + cardStatus(c);
+  $("#cd-pos").textContent = `${i + 1} / ${shownCards.length}`;
+  $("#cd-prev").disabled = i === 0;
+  $("#cd-next").disabled = i === shownCards.length - 1;
+  $("#cd-body").innerHTML = `<div class="headword"><span class="jp" lang="ja">${safeHtml(c.ruby)}</span>${speakBtn(c.jp)}</div>
+    <div class="meaning">${esc(c.meaning)}</div>${cardDetails(c)}`;
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+$("#card-list").addEventListener("click", (e) => {
+  const t = e.target.closest(".tile");
+  if (t) openCard(Number(t.dataset.i));
+});
+$("#cd-prev").onclick = () => openCard(detailIndex - 1);
+$("#cd-next").onclick = () => openCard(detailIndex + 1);
+$("#cd-close").onclick = () => $("#card-dialog").close();
+$("#card-dialog").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); openCard(detailIndex - 1); }
+  if (e.key === "ArrowRight") { e.preventDefault(); openCard(detailIndex + 1); }
+});
+// Click on the backdrop (outside the dialog box) closes it.
+$("#card-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $("#f-q").oninput = (e) => { cf.q = e.target.value; clearTimeout(cardsTimer); cardsTimer = setTimeout(loadCards, 180); };
 for (const k of ["source", "type", "tag", "state", "reviewed"]) $("#f-" + k).onchange = (e) => { cf[k] = e.target.value; loadCards(); };
 
@@ -874,14 +1027,13 @@ for (const k of ["source", "type", "tag", "state", "reviewed"]) $("#f-" + k).onc
 async function renderReviews(id) {
   const list = await api("/api/interviews");
   const wrap = $("#reviews");
+  wrap.classList.toggle("no-list", !list.length);
   if (!list.length) {
     wrap.classList.remove("reading");
     $("#iv-list").innerHTML = "";
-    $("#doc").innerHTML = '<div class="empty"><b>还没有面试记录</b>在 Claude Code 里用 <code>/interview</code> 做一场模拟面试，结束后用 <code>/review</code> 复盘，就会出现在这里。</div>';
-    wrap.querySelector(".doc-pane").style.display = "block";
+    $("#doc").innerHTML = '<div class="empty"><b>还没有面试记录</b>在「<a href="#interview">面试</a>」页做一场模拟面试，结束后会自动复盘，复盘就会出现在这里。</div>';
     return;
   }
-  wrap.querySelector(".doc-pane").style.display = "";
   const wide = matchMedia("(min-width: 721px)").matches;
   const current = id ?? (wide ? list.find((i) => i.hasReview)?.id : null);
   wrap.classList.toggle("reading", Boolean(id));

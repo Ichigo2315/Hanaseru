@@ -75,13 +75,22 @@ function toolStatus(name, input = {}) {
   return "阅读资料…";
 }
 
-// Furigana only for Japanese: a clause (split at punctuation) gets ruby only if it contains kana,
-// so Chinese explanations in the same message keep their plain characters.
+// Furigana only for Japanese: a clause (split at punctuation) gets ruby only if it contains kana and no
+// character that marks it as Chinese, so Chinese explanations in the same message keep their plain characters.
+// Kana alone is not enough: "建议你自己去みん就" mixes a Japanese site name into a Chinese sentence.
 const KANA = /[぀-ヿ]/;
+// Simplified-only forms and Chinese function words that essentially never occur in Japanese text.
+const CHINESE = /[你们这个说时现实际问题记议验种为对过进应该样边从发经关习见觉读写话语认识请谢让给还没吗呢吧么哪啊呀很也里后那]/;
+export const isJapaneseClause = (s) => KANA.test(s) && !CHINESE.test(s);
 export async function rubyMixed(text) {
   const parts = text.split(/([\s。！？!?、，,：:；;（）()「」『』【】—–\-*#>|]+)/);
   let out = "";
-  for (const p of parts) out += KANA.test(p) ? `<span lang="ja">${await toRuby(p.replace(/[{}]/g, ""))}</span>` : p;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    // A kanji-only term quoted inside Chinese text (「志望動機」) is Japanese too.
+    const quoted = /[「『]$/.test(parts[i - 1] ?? "") && /^[」』]/.test(parts[i + 1] ?? "") && !CHINESE.test(p);
+    out += isJapaneseClause(p) || quoted ? `<span lang="ja">${await toRuby(p.replace(/[{}]/g, ""))}</span>` : p;
+  }
   return out;
 }
 
