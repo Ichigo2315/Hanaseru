@@ -389,6 +389,15 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .model-pop-head { display: flex; align-items: baseline; gap: 10px; }
 .model-pop-head .link-btn { margin-left: auto; }
 .model-pop .role-box { border: 0; padding: 0; margin: 8px 0 0; }
+.st-title { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.history-pop .history-list { display: grid; gap: 2px; margin-top: 8px; max-height: min(60vh, 520px); overflow-y: auto; }
+.history-item { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 2px 6px 2px 2px; }
+.history-item:hover { background: var(--surface-2); }
+.history-item.current { background: var(--accent-soft); }
+.history-open { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; border: 0; background: none; padding: 7px 8px; cursor: pointer; font: inherit; color: inherit; }
+.history-open .h-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-open .h-meta { font-size: 12px; color: var(--faint); }
+.history-item .link-btn { flex: none; }
 .msg.aside { background: none; border: 0; color: var(--faint); font-size: 13px; padding: 0 4px; line-height: 1.7; }
 .role-engine { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-left: 6px; background: var(--surface-2); color: var(--muted); }
 .role-warn { font-size: 12.5px; color: var(--hard); }
@@ -670,12 +679,14 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
 
   <section id="view-study" hidden>
     <div class="chat-head">
-      <h2>自由会话</h2>
+      <h2>自由会话<span class="st-title" id="st-title"></span></h2>
       <button class="chip model-chip" id="st-model" type="button" title="点击调整模型和参数"></button>
+      <button class="icon-btn" id="st-history-btn" type="button" title="以前的对话，可以打开接着聊">历史</button>
       <button class="icon-btn" id="st-cards" title="在卡组里查看自由会话生成的卡片">会话卡片</button>
       <button class="icon-btn" id="st-new" title="清空对话，开始新的学习" hidden>新对话</button>
     </div>
     <div class="model-pop" id="st-model-pop" hidden></div>
+    <div class="model-pop history-pop" id="st-history" hidden></div>
     <div class="study-intro" id="st-intro">
       <p>想问什么都可以：单词、文法、敬语、某句话日语怎么说、近义词有什么区别……AI 讲解完会把知识点做成卡片（每张都带例句），直接加入卡片库，在「复习」里练。</p>
       <div class="ex-qs" id="st-examples">
@@ -1510,6 +1521,7 @@ function modelLabel(session, role) {
 }
 async function toggleModelPop(pop, ch, role) {
   if (!pop.hidden) { pop.hidden = true; return; }
+  if (pop.id === "st-model-pop") $("#st-history").hidden = true;
   pop.hidden = false;
   pop.innerHTML = '<p class="help">正在读取模型列表…</p>';
   try {
@@ -2131,11 +2143,18 @@ $("#mic-perm-btn").onclick = async () => {
 navigator.mediaDevices?.addEventListener?.("devicechange", () => { if (!$("#view-settings").hidden) fillMics(); });
 
 // ---------- free study (Agent SDK session on the server's "study" channel) ----------
-const st = { session: null, messages: [], nodes: new Map(), es: null };
+const st = { session: null, messages: [], nodes: new Map(), es: null, viewing: null };
 function studyConnect() {
   if (st.es) return;
   st.es = new EventSource("/api/agent/events?ch=study");
-  st.es.addEventListener("snapshot", (e) => { const d = JSON.parse(e.data); st.session = d.session; st.messages = d.messages; studyRender(true); });
+  st.es.addEventListener("snapshot", (e) => {
+    const d = JSON.parse(e.data);
+    if (st.viewing && !(d.session && d.session.state !== "closed")) return; // keep showing the opened conversation
+    st.viewing = null;
+    st.session = d.session;
+    st.messages = d.messages;
+    studyRender(true);
+  });
   st.es.addEventListener("meta", (e) => { st.session = JSON.parse(e.data); studyRender(false); });
   st.es.addEventListener("bubble", (e) => {
     const b = JSON.parse(e.data);
@@ -2186,22 +2205,77 @@ function studyBubble(b) {
 function studyRender(full) {
   const s = st.session;
   const active = Boolean(s && s.state !== "closed");
-  if (full) { $("#st-msgs").innerHTML = ""; st.nodes.clear(); if (active) st.messages.forEach(studyBubble); }
-  $("#st-intro").hidden = active && st.messages.some((m) => m.role === "user");
-  $("#st-new").hidden = !active;
-  $("#st-model").textContent = modelLabel(active ? s : null, "study") + " ▾";
+  const shown = active || st.viewing; // a saved conversation opened from 历史 is shown until the next message continues it
+  if (full) { $("#st-msgs").innerHTML = ""; st.nodes.clear(); if (shown) st.messages.forEach(studyBubble); }
+  $("#st-intro").hidden = Boolean(shown) && st.messages.some((m) => m.role === "user");
+  $("#st-new").hidden = !shown;
+  $("#st-title").textContent = shown ? (st.viewing?.title ?? st.messages.find((m) => m.role === "user")?.text ?? "").slice(0, 40) : "";
+  $("#st-model").textContent = modelLabel(active ? s : st.viewing ? { engine: st.viewing.engine, model: st.viewing.model } : null, "study") + " ▾";
   const busy = active && (s.state === "busy" || s.state === "starting");
   $("#st-typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ?? "思考中…")}` : "";
   $("#st-send").disabled = busy;
   $("#st-notice").innerHTML = active && s.error
-    ? `<div class="notice err">${esc(s.error)}${/log ?in/i.test(s.error) ? "<br>登录可能已过期：在「设置 → AI 引擎」里重新登录后再试。" : ""}</div>` : "";
+    ? `<div class="notice err">${esc(s.error)}${/log ?in/i.test(s.error) ? "<br>登录可能已过期：在「设置 → AI 引擎」里重新登录后再试。" : ""}</div>`
+    : !active && st.viewing ? `<div class="notice">这是 ${esc(fmtWhen(st.viewing.updatedAt))} 的对话（${esc(ENGINE_LABEL[st.viewing.engine] ?? "")}）。直接发消息就能接着聊。</div>` : "";
 }
+const fmtWhen = (iso) => new Date(iso).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const currentConvId = () => st.viewing?.id ?? (st.session && st.session.state !== "closed" ? st.session.historyId : null);
+
+// ---------- 历史: saved conversations ----------
+async function toggleHistory() {
+  const pop = $("#st-history");
+  if (!pop.hidden) { pop.hidden = true; return; }
+  $("#st-model-pop").hidden = true;
+  pop.hidden = false;
+  await renderHistory();
+}
+async function renderHistory() {
+  const pop = $("#st-history");
+  const list = await api("/api/conversations").catch(() => []);
+  const cur = currentConvId();
+  pop.innerHTML = `<div class="model-pop-head"><b>历史对话</b><span class="help">${list.length ? `共 ${list.length} 段，点开可以接着聊；删除只删对话，卡片保留` : ""}</span><button class="link-btn" type="button" data-close>收起</button></div>` +
+    (list.length ? `<div class="history-list">${list.map((c) => `<div class="history-item${c.id === cur ? " current" : ""}">
+        <button type="button" class="history-open" data-open="${esc(c.id)}"><span class="h-title">${esc(c.title)}</span>
+          <span class="h-meta">${esc(fmtWhen(c.updatedAt))} · ${esc(ENGINE_LABEL[c.engine] ?? c.engine)} · ${c.turns} 轮${c.cards ? ` · ${c.cards} 张卡` : ""}${c.id === cur ? " · 当前" : ""}</span></button>
+        <button type="button" class="link-btn" data-del-conv="${esc(c.id)}">删除</button>
+      </div>`).join("")}</div>` : '<p class="help">还没有保存的对话。每段对话会在聊天时自动保存。</p>');
+}
+$("#st-history-btn").onclick = toggleHistory;
+$("#st-history").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-close]")) { $("#st-history").hidden = true; return; }
+  const del = e.target.closest("[data-del-conv]")?.dataset.delConv;
+  if (del) {
+    if (!confirm("删除这段对话记录？已经生成的卡片会保留。")) return;
+    await api("/api/conversations/delete", { id: del }).catch((err) => toast(err.message));
+    if (st.viewing?.id === del) { st.viewing = null; st.messages = []; studyRender(true); }
+    return renderHistory();
+  }
+  const id = e.target.closest("[data-open]")?.dataset.open;
+  if (!id) return;
+  if (id === currentConvId()) { $("#st-history").hidden = true; return; }
+  if (st.session?.state === "busy" && !confirm("AI 还在回答，确定切换到另一段对话吗？")) return;
+  try {
+    const conv = await api(`/api/conversations/${encodeURIComponent(id)}`);
+    if (st.session && st.session.state !== "closed") await api("/api/agent/close", { ch: "study" }).catch(() => {});
+    st.session = null;
+    st.viewing = conv;
+    st.messages = conv.messages;
+    $("#st-history").hidden = true;
+    studyRender(true);
+    window.scrollTo({ top: document.body.scrollHeight });
+  } catch (err) { toast(err.message); }
+});
 
 async function studyAsk(text) {
   text = text.trim();
   if (!text) return false;
   const s = st.session;
   try {
+    if (st.viewing) {
+      await api("/api/agent/resume", { id: st.viewing.id, text });
+      st.viewing = null; // the live session's snapshot takes over
+      return true;
+    }
     if (!s || s.state === "closed" || s.state === "error") await api("/api/agent/start", { kind: "study", question: text, force: true });
     else await api("/api/agent/send", { text, ch: "study" });
     return true;
@@ -2230,6 +2304,7 @@ $("#st-examples").onclick = (e) => {
 };
 async function newStudyChat() {
   await api("/api/agent/close", { ch: "study" }).catch(() => {});
+  st.viewing = null;
   st.session = null;
   st.messages = [];
   studyRender(true);

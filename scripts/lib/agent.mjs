@@ -143,8 +143,8 @@ export class AgentSession {
   }
 
   summary() {
-    const { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error, note } = this;
-    return { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error, note: note ?? null };
+    const { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error, note, historyId } = this;
+    return { id, engine, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error, note: note ?? null, historyId: historyId ?? null };
   }
 
   emit(type, data) {
@@ -157,12 +157,13 @@ export class AgentSession {
 
   // Settings store "claude:<model>" (one pool with Codex models); the SDK wants the bare model.
   roleOptions(r, models) {
-    const model = String(r.model ?? "").replace(/^claude:/, "");
+    const model = String(r.model ?? "").startsWith("codex:") ? "" : String(r.model ?? "").replace(/^claude:/, "");
     const fast = r.fast && fastCapable(model, models);
     return { model: model || undefined, effort: r.effort || undefined, thinking: r.thinking === "disabled" ? { type: "disabled" } : undefined, fast };
   }
 
-  async start(firstMessage) {
+  /** Start the engine; with { resume } it continues that earlier Claude Code session instead of a new one. */
+  async start(firstMessage, { resume } = {}) {
     const settings = loadSettings().agent;
     const models = await supportedModels().catch(() => null);
     const r = this.roleOptions(settings[this.role], models);
@@ -191,11 +192,12 @@ export class AgentSession {
       effort: r.effort,
       thinking: r.thinking,
       settings: r.fast ? { fastMode: true } : undefined,
+      ...(resume ? { resume } : {}),
       maxTurns: this.kind === "prep" ? settings.prep.maxTurns ?? undefined : undefined,
       stderr: (d) => { this.stderr.push(d); if (this.stderr.length > 40) this.stderr.shift(); },
     };
     this.q = query({ prompt: this.input(), options });
-    this.send(firstMessage, { hidden: true });
+    if (firstMessage) this.send(firstMessage, { hidden: true });
     this.loop();
   }
 
@@ -284,6 +286,7 @@ export class AgentSession {
         if (this.state === "closed") break;
         if (m.parent_tool_use_id) continue; // subagent traffic
         if (m.type === "system" && m.subtype === "init") {
+          this.engineSessionId = m.session_id ?? this.engineSessionId; // to continue this conversation later
           this.readFast(m);
           this.meta({ model: m.model });
         } else if (m.type === "stream_event") {

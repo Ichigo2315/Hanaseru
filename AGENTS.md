@@ -35,6 +35,7 @@ scripts/
   lib/cards.mjs       卡片加载、筛选、FSRS 评分（CLI 和 Web 共用）
   lib/clock.mjs       面试计时和阶段（session.mjs 和 Web 共用）
   lib/settings.mjs    Web 的设置：各用途的模型（"claude:…" / "codex:…"，引擎由模型决定）和参数（data/settings.json）
+  lib/history.mjs     自由会话的历史（data/conversations/<id>.json，含引擎的会话 ID，可以接着聊）
   lib/models.mjs      统一模型池：从 Claude Code 和 Codex 实时读取可用模型、思考强度和 fast mode 支持
   lib/codex.mjs       用 Codex SDK 跑同样的会话（没有斜杠命令：改为“按 workflows/<x>.md 执行”；计时信息附在每条用户消息前）
   lib/providers.mjs   Claude Code / Codex 的安装和登录状态、浏览器登录、退出登录
@@ -47,6 +48,7 @@ data/                 个人数据，已 gitignore
   active-session.json 进行中的面试（存在时 hook 会注入时间）
   interviews/<id>/    transcript.md、review.src.md、review.md、cards.json
   companies/<slug>.md /prep 的调研结果
+  conversations/      自由会话的历史
   asr.json、secrets.json  语音识别引擎设置、OpenAI API key
   whisper/            本机 Whisper 的程序和模型
 ```

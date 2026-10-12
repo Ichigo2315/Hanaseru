@@ -22,6 +22,10 @@
 //   POST /api/agent/close { ch }
 //   POST /api/agent/model { ch, role?, settings }  change a role's model from the chat page; applied to the running
 //                                               session from its next message when it is on the same engine
+//   GET  /api/conversations                     saved free-study conversations (newest first)
+//   GET  /api/conversations/<id>                one conversation with its messages
+//   POST /api/conversations/delete { id }
+//   POST /api/agent/resume { id, text }         continue a saved conversation (on its own engine) with a new message
 //   POST /api/cards/delete { id }               remove a card from the library
 //   GET  /api/settings · POST /api/settings · GET /api/models
 //   GET  /api/providers                         Claude Code / Codex: installed, version, logged in, login in progress
@@ -38,6 +42,7 @@ import path from "node:path";
 import { AgentSession, listCompanies } from "./lib/agent.mjs";
 import { engineOf, modelPool } from "./lib/models.mjs";
 import { CodexSession } from "./lib/codex.mjs";
+import { deleteConversation, listConversations, loadConversation, trackConversation } from "./lib/history.mjs";
 import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "./lib/providers.mjs";
 import { MAX_BYTES, asrStatus, saveAsrSettings, stopWhisper, transcribe, warmWhisper } from "./lib/asr.mjs";
 import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
@@ -185,6 +190,9 @@ async function route(req, url) {
       return { markdown };
     }
     if (p === "/api/companies") return listCompanies();
+    if (p === "/api/conversations") return listConversations();
+    const cm = p.match(/^\/api\/conversations\/([\w-]+)$/);
+    if (cm) return loadConversation(cm[1]);
     if (p === "/api/session") {
       const s = activeSession();
       return s ? { active: true, id: s.id, company: s.company, minutes: s.minutes, mode: s.mode, startedAt: s.startedAt, phases: PHASES } : { active: false };
@@ -202,6 +210,13 @@ async function route(req, url) {
     if (p === "/api/grade") return grade(await readBody(req));
     if (p === "/api/undo") return undo();
     if (p === "/api/agent/start") return startAgent(await readBody(req));
+    if (p === "/api/agent/resume") return resumeConversation(await readBody(req));
+    if (p === "/api/conversations/delete") {
+      const { id } = await readBody(req);
+      // Stop the session that writes this conversation (live or just closed with a save still pending).
+      if (sessions.study?.historyId === id) { sessions.study.forgetHistory = true; sessions.study.close(); }
+      return deleteConversation(id);
+    }
     if (p === "/api/agent/send") {
       const { text, ch } = await readBody(req);
       const agent = sessions[channelOf(ch)];
@@ -288,6 +303,7 @@ async function startAgent({ kind, company, minutes, mode, question, force }) {
   }
   const Session = provider === "codex" ? CodexSession : AgentSession;
   const session = (sessions[ch] = new Session({ kind, company, minutes, mode }));
+  if (kind === "study") trackConversation(session, { id: session.id });
   question = String(question ?? "").trim().slice(0, 4000);
   const first = { interview: `/interview ${company} ${minutes} ${mode}`, prep: `/prep ${company}`, study: `/study ${question}`.trim() }[kind];
   const label = { interview: `模拟面试：${company} · ${minutes} 分钟 · ${mode}`, prep: `调研：${company}`, study: "自由会话" }[kind];
@@ -296,6 +312,30 @@ async function startAgent({ kind, company, minutes, mode, question, force }) {
   if (kind === "study" && question) session.messages.push({ id: "q0", role: "user", text: question, done: true });
   session.start(first).catch((e) => session.meta({ state: "error", error: e.message }));
   for (const attach of sseClients) attach();
+  return session.summary();
+}
+
+/** Continue a saved free-study conversation: same engine, its own session/thread resumed, then send the new message. */
+async function resumeConversation({ id, text }) {
+  const conv = loadConversation(id);
+  text = String(text ?? "").trim().slice(0, 4000);
+  if (!text) throw Object.assign(new Error("内容为空"), { status: 400 });
+  const engine = conv.engine === "codex" ? "codex" : "claude";
+  if (!(await providerStatus())[engine]?.loggedIn) throw Object.assign(new Error(`这段对话是在 ${ENGINE_NAMES[engine]} 上进行的，但它还没有登录：请在「设置 → AI 引擎」里登录。`), { status: 409, needLogin: engine });
+  sessions.study?.close();
+  const Session = engine === "codex" ? CodexSession : AgentSession;
+  const session = (sessions.study = new Session({ kind: "study" }));
+  const note = conv.engineSessionId ? "继续之前的对话" : "之前的上下文接不上了，从这里重新开始（上面的内容 AI 看不到）";
+  session.messages.push(...conv.messages, { id: "resumed-" + Date.now(), role: "system", text: note, done: true });
+  session.engineSessionId = conv.engineSessionId;
+  trackConversation(session, { id: conv.id, createdAt: conv.createdAt });
+  for (const attach of sseClients) attach();
+  try {
+    await session.start(conv.engineSessionId ? null : "/study", { resume: conv.engineSessionId ?? undefined });
+    session.send(text);
+  } catch (e) {
+    session.meta({ state: "error", error: e.message });
+  }
   return session.summary();
 }
 

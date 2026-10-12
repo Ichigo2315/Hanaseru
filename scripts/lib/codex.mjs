@@ -34,16 +34,18 @@ export class CodexSession extends AgentSession {
     this.abort = null;
   }
 
-  async start(firstMessage) {
+  /** Start a thread; with { resume } it continues that earlier Codex thread. */
+  async start(firstMessage, { resume } = {}) {
+    this.resumeId = resume ?? null;
     await this.openThread();
-    this.enqueue(`${CODEX_NOTE}\n\n${translate(firstMessage)}`);
+    if (firstMessage) this.enqueue(`${CODEX_NOTE}\n\n${translate(firstMessage)}`);
   }
 
   /** (Re)create the thread with the current role's model settings; resumes the same conversation when it exists. */
   async openThread() {
     const r = loadSettings().agent[this.role];
-    const model = String(r.model).replace(/^codex:/, "");
-    const entry = (await modelPool().catch(() => [])).find((m) => m.id === r.model);
+    const model = String(r.model).startsWith("codex:") ? String(r.model).replace(/^codex:/, "") : "";
+    const entry = model ? (await modelPool().catch(() => [])).find((m) => m.id === r.model) : null;
     const fast = Boolean(r.fast && entry?.fast);
     this.fast.requested = fast;
     const bin = cli("codex");
@@ -66,7 +68,9 @@ export class CodexSession extends AgentSession {
       modelReasoningEffort: r.effort || undefined,
       webSearchMode: this.kind === "prep" ? "live" : "disabled",
     };
-    this.thread = this.thread?.id ? codex.resumeThread(this.thread.id, options) : codex.startThread(options);
+    const id = this.thread?.id ?? this.resumeId;
+    this.thread = id ? codex.resumeThread(id, options) : codex.startThread(options);
+    this.engineSessionId = id ?? null;
     this.fast.state = fast ? "on" : null;
     this.meta({ model: `codex · ${entry?.name && model ? entry.name : model || "默认"}` });
   }
@@ -122,6 +126,7 @@ export class CodexSession extends AgentSession {
 
   onEvent(e) {
     const it = e.item;
+    if (e.type === "thread.started") this.engineSessionId = e.thread_id; // to continue this conversation later
     if (it?.type === "agent_message" && e.type !== "item.started") {
       const b = this.bubble(it.id);
       if (!this.turnBubbles?.includes(b)) this.turnBubbles?.push(b);
