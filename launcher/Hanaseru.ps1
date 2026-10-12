@@ -41,6 +41,26 @@ function Get-CardCounts {
     }
 }
 
+function Test-Web([string]$Url) {
+    try { return (Invoke-RestMethod "$Url/api/health" -TimeoutSec 2).app -eq 'hanaseru' } catch { return $false }
+}
+
+# Start the study web UI in a minimized window (closing that window stops it), then open the browser.
+function Start-Web {
+    $url = 'http://localhost:5173'
+    if (-not (Test-Web $url)) {
+        $node = (Get-Command node).Source
+        Start-Process $node -ArgumentList 'scripts/web.mjs' -WorkingDirectory $Root -WindowStyle Minimized
+        for ($i = 0; $i -lt 20 -and -not (Test-Web $url); $i++) { Start-Sleep -Milliseconds 250 }
+    }
+    if (Test-Web $url) {
+        Start-Process $url
+        Write-Host "  已在浏览器打开 $url（服务在最小化的 node 窗口里运行，关掉它即可停止）" -ForegroundColor DarkGray
+    }
+    else { Write-Host '  启动失败。请在终端里运行 npm run web 查看错误。' -ForegroundColor Red }
+    Read-Host '  按回车返回'
+}
+
 $Agent = Find-Agent
 if (-not $Agent) {
     Write-Host '没有找到 Claude Code 或 Codex。安装 Claude Code：irm https://claude.ai/install.ps1 | iex' -ForegroundColor Red
@@ -70,6 +90,7 @@ while ($true) {
     Write-Host '  4  复盘最近一次面试'
     Write-Host '  5  自由对话'
     Write-Host '  6  导出到 Anki'
+    Write-Host '  7  学习（Web）'
     Write-Host '  0  退出'
     Write-Host ''
     if (Test-Path 'data\active-session.json') {
@@ -96,6 +117,7 @@ while ($true) {
         '4' { Start-Agent 'review' '' }
         '5' { Start-Agent '' '' }
         '6' { npm run -s export-anki; Read-Host '  按回车返回' }
+        '7' { Start-Web }
         '0' { exit 0 }
     }
 }

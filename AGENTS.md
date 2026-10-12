@@ -2,7 +2,7 @@
 
 日语面试口语训练：AI 模拟面试 → 自动复盘 → 把"说不出来的话"变成卡片 → 间隔重复练到说得出口。
 
-现阶段（Phase 0）没有 GUI，AI 编程助手（Claude Code / Codex）本身就是面试官，脚本负责注音、卡片调度和计时。
+面试和复盘没有 GUI：AI 编程助手（Claude Code / Codex）本身就是面试官，脚本负责注音、卡片调度和计时。不面试时，用户也可以用本地 Web 界面（`npm run web`）复习卡片、浏览复盘。
 
 ## 用户
 读 `hanaseru.config.json`：`learner` 是用户的日语水平，`profile` 是 CV、ES、目标公司等文件路径（在仓库外，属于个人数据）。
@@ -22,12 +22,15 @@
 ```
 workflows/            各工作流的步骤（给 AI 看的说明书）
 knowledge/            通用面试题库
-decks/                内置卡组（商务日语），用 `npm run import-decks` 导入
+decks/                内置卡组（商务日语、面试文法），用 `npm run import-decks` 导入
 scripts/
   session.mjs         面试计时、记录（start/status/log/end/hook）
   cards.mjs           卡片：add/import/due/grade/stats/render/export-anki（FSRS 调度）
   furigana.mjs        注音（kuromoji）
   build-review.mjs    review.src.md → review.md（加注音、插入卡片）
+  web.mjs             本地 Web 服务（`npm run web`，复习卡片、浏览复盘；不调用 LLM）
+  lib/cards.mjs       卡片加载、筛选、FSRS 评分（CLI 和 Web 共用）
+web/index.html        Web 界面（单文件，原生 JS）
 data/                 个人数据，已 gitignore
   cards.json          所有卡片和复习状态
   active-session.json 进行中的面试（存在时 hook 会注入时间）

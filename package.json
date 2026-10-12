@@ -12,7 +12,8 @@
     "cards": "node scripts/cards.mjs",
     "session": "node scripts/session.mjs",
     "furigana": "node scripts/furigana.mjs",
-    "import-decks": "node scripts/cards.mjs import decks/business-ja.json --source deck:business-ja",
+    "web": "node scripts/web.mjs",
+    "import-decks": "node scripts/cards.mjs import decks/business-ja.json --source deck:business-ja && node scripts/cards.mjs import decks/grammar-ja.json --source deck:grammar-ja",
     "export-anki": "node scripts/cards.mjs export-anki"
   },
   "dependencies": {

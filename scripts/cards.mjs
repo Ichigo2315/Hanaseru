@@ -10,12 +10,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { Rating, State, TypeConvert, createEmptyCard, fsrs } from "ts-fsrs";
+import { createEmptyCard } from "ts-fsrs";
+import { RATINGS, State, gradeCard, loadCards as load, matches, saveCards as save, selectDue, statsBySource } from "./lib/cards.mjs";
 import { rubyToPlain, stripOverrides, toReading, toRuby } from "./lib/furigana.mjs";
-import { CARDS_FILE, DATA, readJson, writeJson } from "./lib/store.mjs";
-
-const scheduler = fsrs({ enable_fuzz: true });
-const RATINGS = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy };
+import { DATA, readJson } from "./lib/store.mjs";
 
 function parseArgs(argv) {
   const pos = [];
@@ -25,16 +23,6 @@ function parseArgs(argv) {
     else pos.push(argv[i]);
   }
   return { pos, opt };
-}
-
-const load = () => readJson(CARDS_FILE, []);
-const save = (cards) => writeJson(CARDS_FILE, cards);
-const srsOf = (card) => TypeConvert.card(card.srs);
-
-function matches(card, opt) {
-  if (opt.tag && !(card.tags ?? []).includes(opt.tag)) return false;
-  if (opt.source && !card.source.startsWith(opt.source)) return false;
-  return true;
 }
 
 async function prepare(item, source) {
@@ -69,16 +57,9 @@ async function add(file, source) {
 }
 
 function due(opt) {
-  const now = new Date();
-  const limit = Number(opt.limit ?? 20);
-  const newLimit = Number(opt.new ?? 10);
   const pool = load().filter((c) => matches(c, opt));
-  const reviews = pool
-    .filter((c) => c.srs.state !== State.New && new Date(c.srs.due) <= now)
-    .sort((a, b) => new Date(a.srs.due) - new Date(b.srs.due));
-  const fresh = pool.filter((c) => c.srs.state === State.New).slice(0, newLimit);
-  const picked = [...reviews, ...fresh].slice(0, limit);
-  console.log(`due reviews: ${reviews.length}, new available: ${pool.filter((c) => c.srs.state === State.New).length}, showing: ${picked.length}\n`);
+  const { reviews, newCount, picked } = selectDue(pool, { limit: Number(opt.limit ?? 20), newLimit: Number(opt.new ?? 10) });
+  console.log(`due reviews: ${reviews.length}, new available: ${newCount}, showing: ${picked.length}\n`);
   for (const c of picked) {
     console.log(`## ${c.id}  [${c.type ?? "card"}${c.srs.state === State.New ? ", NEW" : ""}]`);
     console.log(`提示: ${c.prompt ?? c.meaning}`);
@@ -98,32 +79,18 @@ function grade(pairs) {
   for (const pair of pairs) {
     const [id, name] = pair.split("=");
     const card = byId.get(id);
-    const rating = RATINGS[name];
-    if (!card || !rating) {
+    if (!card || !RATINGS[name]) {
       console.error(`skip ${pair}: ${card ? "rating must be again|hard|good|easy" : "unknown id"}`);
       continue;
     }
-    card.srs = scheduler.next(srsOf(card), now, rating).card;
+    gradeCard(card, name, now);
     console.log(`${id} ${name} → next ${new Date(card.srs.due).toLocaleString()}`);
   }
   save(cards);
 }
 
 function stats() {
-  const cards = load();
-  const now = new Date();
-  const bySource = {};
-  for (const c of cards) {
-    const key = c.source.split(":")[0];
-    bySource[key] ??= { total: 0, new: 0, learning: 0, review: 0, due: 0 };
-    const s = bySource[key];
-    s.total++;
-    if (c.srs.state === State.New) s.new++;
-    else if (c.srs.state === State.Review) s.review++;
-    else s.learning++;
-    if (c.srs.state !== State.New && new Date(c.srs.due) <= now) s.due++;
-  }
-  console.table(bySource);
+  console.table(statsBySource(load()));
 }
 
 function render(opt) {

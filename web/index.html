@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Hanaseru（話せる）</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root {
+  --bg: #f6f3ec;
+  --surface: #fffdf8;
+  --surface-2: #efeae0;
+  --ink: #1f1d1a;
+  --muted: #6d675d;
+  --faint: #9a9387;
+  --line: #e0d9cb;
+  --accent: #2c4f8f;
+  --accent-soft: #e3e9f5;
+  --on-accent: #ffffff;
+  --again: #b8432f;
+  --hard: #9a6a12;
+  --good: #2e7a4c;
+  --easy: #2d68a8;
+  --rt: #7b7468;
+  --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 6px 24px rgb(40 30 10 / 6%);
+  --radius: 14px;
+  --font-zh: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-ja: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+  --font-ja-serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131417; --surface: #1c1e23; --surface-2: #25282f; --ink: #ebe7df; --muted: #a29c91; --faint: #767168;
+    --line: #31343c; --accent: #93acea; --accent-soft: #263150; --on-accent: #0f1320;
+    --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 25%);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131417; --surface: #1c1e23; --surface-2: #25282f; --ink: #ebe7df; --muted: #a29c91; --faint: #767168;
+  --line: #31343c; --accent: #93acea; --accent-soft: #263150; --on-accent: #0f1320;
+  --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 25%);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.65 var(--font-zh);
+  min-height: 100vh; accent-color: var(--accent);
+}
+[lang="ja"], .ja { font-family: var(--font-ja); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+ruby { ruby-position: over; }
+rt { font-size: 0.5em; color: var(--rt); font-weight: 400; letter-spacing: 0; user-select: none; }
+rp { display: none; }
+.no-furigana rt { visibility: hidden; }
+.no-furigana ruby:hover rt, .no-furigana ruby:focus rt { visibility: visible; }
+
+/* ---------- layout ---------- */
+.top {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.top-inner {
+  max-width: 1040px; margin: 0 auto; padding: 10px 16px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: baseline; gap: 8px; margin-right: auto; text-decoration: none; color: inherit; }
+.brand b { font: 600 20px/1 var(--font-ja-serif); letter-spacing: 0.04em; }
+.brand span { color: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
+.tabs { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: 10px; }
+.tabs a {
+  padding: 5px 14px; border-radius: 8px; text-decoration: none; color: var(--muted); font-size: 14px; white-space: nowrap;
+}
+.tabs a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 8%); font-weight: 600; }
+.tools { display: flex; gap: 6px; align-items: center; }
+.icon-btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 9px; height: 32px; min-width: 32px; padding: 0 9px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; color: var(--muted);
+}
+.icon-btn:hover { color: var(--ink); border-color: var(--faint); }
+.icon-btn[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); }
+.icon-btn svg { width: 16px; height: 16px; }
+
+main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 120px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap;
+}
+.chip.new { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip.due { background: color-mix(in srgb, var(--again) 14%, transparent); color: var(--again); }
+.muted { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+.empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 6px; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 16px;
+}
+.btn:hover { border-color: var(--faint); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .45; cursor: default; }
+kbd {
+  font: 11px/1 ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: 2px 5px; background: var(--surface); color: var(--muted);
+}
+select, input[type="search"], input[type="number"] {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 7px 10px; min-width: 0;
+}
+input[type="number"] { width: 5.5em; }
+label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+
+/* ---------- review ---------- */
+.review-wrap { max-width: 720px; margin: 0 auto; }
+.setup {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 28px; display: grid; gap: 22px;
+}
+.big-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: center; }
+.big-stats div { background: var(--surface-2); border-radius: 12px; padding: 14px 8px; }
+.big-stats b { display: block; font: 600 30px/1.1 var(--font-ja); }
+.big-stats span { font-size: 12px; color: var(--muted); }
+.big-stats .due.has b { color: var(--again); }
+.big-stats .new b { color: var(--accent); }
+.setup-fields { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: end; }
+.setup-foot { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+
+.progress { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+.bar { flex: 1; height: 4px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 22px 26px 26px; min-height: 340px; display: flex; flex-direction: column;
+}
+.card-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.card-meta .src { margin-left: auto; font-size: 12px; color: var(--faint); }
+.prompt { font-size: clamp(19px, 3.2vw, 23px); line-height: 1.6; margin: 26px 0 10px; font-weight: 500; text-wrap: pretty; }
+.say-hint { color: var(--faint); font-size: 13px; }
+.flip-row { margin-top: auto; padding-top: 24px; display: flex; justify-content: center; }
+.flip-row .btn { min-width: 220px; padding: 11px 18px; }
+.answer { border-top: 1px dashed var(--line); margin-top: 20px; padding-top: 20px; display: grid; gap: 16px; }
+.headword { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.headword .jp { font: 500 clamp(28px, 6vw, 38px)/1.5 var(--font-ja-serif); letter-spacing: 0.02em; }
+.meaning { font-size: 16px; }
+.section-label { font-size: 12px; color: var(--faint); letter-spacing: .06em; margin-bottom: 4px; }
+.example .jp { font-size: 18px; line-height: 2.05; }
+.example .zh { color: var(--muted); font-size: 14px; }
+.note { color: var(--muted); font-size: 14px; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.mistake { font-size: 14px; color: var(--again); }
+.speak {
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px;
+  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex: none; margin-bottom: 8px;
+}
+.speak:hover { color: var(--accent); border-color: var(--accent); }
+.speak svg { width: 16px; height: 16px; }
+.speak.sm { width: 26px; height: 26px; margin: 0 0 0 6px; vertical-align: middle; }
+.speak.sm svg { width: 13px; height: 13px; }
+.no-speech .speak { display: none; }
+
+.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+.grade {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 6px 9px;
+  display: grid; gap: 1px; justify-items: center; box-shadow: var(--shadow);
+}
+.grade b { font-size: 15px; }
+.grade small { font-size: 12px; color: var(--muted); }
+.grade kbd { margin-top: 3px; }
+.grade[data-r="again"] b { color: var(--again); }
+.grade[data-r="hard"] b { color: var(--hard); }
+.grade[data-r="good"] b { color: var(--good); }
+.grade[data-r="easy"] b { color: var(--easy); }
+.grade:hover { border-color: var(--faint); transform: translateY(-1px); }
+.grade:active { transform: none; }
+.keys { margin-top: 14px; color: var(--faint); font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.session-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 8px; }
+.link-btn { border: 0; background: none; color: var(--muted); font-size: 13px; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:hover { color: var(--ink); }
+.link-btn:disabled { opacity: .4; cursor: default; text-decoration: none; }
+
+.done { text-align: center; }
+.done h2 { font: 600 26px/1.3 var(--font-ja-serif); margin: 6px 0 4px; }
+.tally { display: flex; justify-content: center; gap: 18px; margin: 18px 0; flex-wrap: wrap; }
+.tally div { min-width: 64px; }
+.tally b { display: block; font-size: 24px; }
+
+/* ---------- cards ---------- */
+.filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.result-count { font-size: 13px; color: var(--muted); margin: 10px 2px; }
+.card-list { display: grid; gap: 8px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.item[open] { box-shadow: var(--shadow); }
+.item summary {
+  list-style: none; cursor: pointer; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center;
+}
+.item summary::-webkit-details-marker { display: none; }
+.item .jp { font-size: 18px; line-height: 1.9; }
+.item .mean { color: var(--muted); font-size: 13.5px; grid-column: 1; }
+.item .side { grid-row: 1 / span 2; grid-column: 2; display: grid; justify-items: end; gap: 4px; }
+.item .body { padding: 2px 14px 14px; display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; margin: 0 0; }
+.item .body .prompt-line { font-size: 14px; }
+.item .body .example .jp { font-size: 16px; }
+
+/* ---------- reviews ---------- */
+.reviews { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.iv-list { display: grid; gap: 6px; position: sticky; top: 76px; }
+.iv-list a {
+  display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: inherit; border: 1px solid transparent;
+}
+.iv-list a:hover { background: var(--surface); border-color: var(--line); }
+.iv-list a[aria-current="page"] { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow); }
+.iv-list .t { font-size: 14px; display: block; line-height: 1.45; }
+.iv-list .s { font-size: 12px; color: var(--muted); }
+.doc {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px 30px; box-shadow: var(--shadow);
+  line-height: 1.9; overflow-wrap: anywhere;
+}
+.doc h1 { font: 600 22px/1.45 var(--font-zh); margin: 0 0 16px; }
+.doc h2 { font-size: 18px; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.doc h3 { font-size: 16px; margin: 22px 0 6px; }
+.doc h4, .doc h5, .doc h6 { font-size: 15px; margin: 16px 0 4px; }
+.doc p { margin: 8px 0; }
+.doc ul, .doc ol { padding-left: 1.4em; margin: 6px 0; }
+.doc li { margin: 3px 0; }
+.doc blockquote { margin: 10px 0; padding: 4px 14px; border-left: 3px solid var(--line); color: var(--muted); }
+.doc code { font: 13px ui-monospace, Consolas, monospace; background: var(--surface-2); border-radius: 4px; padding: 1px 5px; }
+.doc pre { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+.doc pre code { background: none; padding: 0; }
+.doc hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+.doc .table-wrap { overflow-x: auto; margin: 10px 0; }
+.doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.doc th { background: var(--surface-2); font-weight: 600; }
+.doc small { color: var(--faint); font-size: 12px; }
+.doc ruby { font-family: var(--font-ja); }
+.back-link { display: none; margin-bottom: 12px; }
+
+/* ---------- settings ---------- */
+dialog {
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink);
+  padding: 22px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgb(0 0 0 / 25%);
+}
+dialog::backdrop { background: rgb(0 0 0 / 35%); }
+dialog h2 { margin: 0 0 16px; font-size: 17px; }
+.set-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.set-row:last-of-type { border-bottom: 0; }
+.set-row span small { display: block; color: var(--muted); font-size: 12px; }
+.seg { display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 9px; }
+.seg button { border: 0; background: none; padding: 4px 10px; border-radius: 7px; font-size: 13px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
+.dialog-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 50; box-shadow: var(--shadow);
+}
+
+/* ---------- small screens ---------- */
+@media (max-width: 720px) {
+  body { font-size: 14.5px; }
+  .top-inner { padding: 8px 12px; gap: 8px; }
+  .brand span { display: none; }
+  .tabs { order: 3; width: 100%; }
+  .tabs a { flex: 1; text-align: center; }
+  main { padding: 14px 12px 140px; }
+  .setup { padding: 18px; }
+  .setup-fields { grid-template-columns: 1fr 1fr; }
+  .setup-fields label:first-child { grid-column: 1 / -1; }
+  .card { padding: 18px 18px 20px; min-height: 300px; }
+  .prompt { margin-top: 18px; }
+  .grades {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; gap: 6px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line);
+  }
+  .grade { box-shadow: none; padding: 8px 2px; }
+  .grade kbd, .keys { display: none; }
+  .flip-row .btn { width: 100%; }
+  .filters { grid-template-columns: 1fr 1fr; }
+  .filters input { grid-column: 1 / -1; }
+  .reviews { grid-template-columns: 1fr; }
+  .iv-list { position: static; }
+  .reviews.reading .iv-list { display: none; }
+  .reviews.reading .back-link { display: inline-block; }
+  .reviews:not(.reading) .doc-pane { display: none; }
+  .doc { padding: 18px 16px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#review"><b lang="ja">話せる</b><span>HANASERU</span></a>
+    <nav class="tabs" aria-label="页面">
+      <a href="#review" data-tab="review">复习</a>
+      <a href="#cards" data-tab="cards">卡组</a>
+      <a href="#reviews" data-tab="reviews">复盘</a>
+    </nav>
+    <div class="tools">
+      <span class="chip" id="hdr-due" title="到期复习">到期 –</span>
+      <button class="icon-btn" id="btn-furigana" aria-pressed="true" title="显示/隐藏注音（F）"><span lang="ja">ふりがな</span></button>
+      <button class="icon-btn" id="btn-settings" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="view-review" class="review-wrap" hidden></section>
+
+  <section id="view-cards" hidden>
+    <div class="filters">
+      <input type="search" id="f-q" placeholder="搜索日语、读音、中文、例句…" aria-label="搜索">
+      <select id="f-source" aria-label="来源"></select>
+      <select id="f-type" aria-label="类型"></select>
+      <select id="f-tag" aria-label="标签"></select>
+      <select id="f-state" aria-label="状态">
+        <option value="">全部状态</option>
+        <option value="due">到期</option>
+        <option value="new">新卡</option>
+        <option value="learning">学习中</option>
+        <option value="review">已掌握</option>
+      </select>
+    </div>
+    <div class="result-count" id="card-count"></div>
+    <div class="card-list" id="card-list"></div>
+  </section>
+
+  <section id="view-reviews" hidden>
+    <div class="reviews" id="reviews">
+      <div class="iv-list" id="iv-list"></div>
+      <div class="doc-pane">
+        <a class="link-btn back-link" href="#reviews">← 返回列表</a>
+        <article class="doc" id="doc"></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <h2>设置</h2>
+  <div class="set-row"><span>主题</span>
+    <div class="seg" id="seg-theme">
+      <button data-v="auto">跟随系统</button><button data-v="light">亮色</button><button data-v="dark">暗色</button>
+    </div>
+  </div>
+  <div class="set-row"><span>注音<small>关闭后鼠标悬停仍可查看</small></span><input type="checkbox" id="set-furigana"></div>
+  <div class="set-row"><span>翻面自动朗读</span><input type="checkbox" id="set-autospeak"></div>
+  <div class="set-row"><span>朗读速度 <small id="rate-label"></small></span><input type="range" id="set-rate" min="0.6" max="1.3" step="0.05"></div>
+  <div class="set-row"><span>日语语音<small id="voice-hint"></small></span><select id="set-voice" style="max-width:190px"></select></div>
+  <div class="dialog-foot"><button class="btn" id="settings-close">完成</button></div>
+</dialog>
+
+<script>
+"use strict";
+// ---------- helpers ----------
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Escape, then let back the few tags our own scripts generate (ruby annotations, <small>, <br>…).
+const ALLOWED = /&lt;(\/?)(ruby|rt|rp|small|br|strong|b|em|sub|sup)\s*\/?&gt;/g;
+const safeHtml = (s) => esc(s).replace(ALLOWED, "<$1$2>");
+const plainJp = (s) => String(s ?? "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").replace(/[〜～]/g, "");
+
+const TYPE_NAMES = { expression: "表达", vocab: "词汇", grammar: "文法", keigo: "敬语", card: "卡片" };
+const TAG_NAMES = { interview: "面试", shukatsu: "就活", engineering: "工程", survival: "救场", cushion: "缓冲语", keigo: "敬语", workplace: "职场" };
+const DECK_NAMES = { "deck:business-ja": "商务日语", "deck:grammar-ja": "面试文法" };
+const STATE_NAMES = ["新卡", "学习中", "已掌握", "重学"];
+const RATING_NAMES = { again: "重来", hard: "困难", good: "良好", easy: "简单" };
+const RATING_KEYS = ["again", "hard", "good", "easy"];
+const sourceName = (s) => DECK_NAMES[s] ?? (s.startsWith("interview:") ? "面试 " + s.slice(10) : s);
+const typeName = (t) => TYPE_NAMES[t] ?? t;
+const tagName = (t) => TAG_NAMES[t] ?? t;
+
+const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function toast(msg) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/** "10分钟后" style relative time. */
+function until(iso, now = Date.now()) {
+  const m = (new Date(iso) - now) / 60000;
+  if (m < 1) return "<1分钟";
+  if (m < 60) return Math.round(m) + "分钟";
+  const h = m / 60;
+  if (h < 24) return Math.round(h) + "小时";
+  const d = h / 24;
+  if (d < 30) return Math.round(d) + "天";
+  if (d < 365) return (d / 30).toFixed(d < 60 ? 1 : 0).replace(/\.0$/, "") + "个月";
+  return (d / 365).toFixed(1).replace(/\.0$/, "") + "年";
+}
+const isDue = (c) => c.srs.state !== 0 && new Date(c.srs.due) <= Date.now();
+
+// ---------- settings ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("hanaseru." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("hanaseru." + k, JSON.stringify(v)); } catch {} },
+};
+const settings = {
+  theme: store.get("theme", "auto"),
+  furigana: store.get("furigana", true),
+  autospeak: store.get("autospeak", false),
+  rate: store.get("rate", 0.9),
+  voice: store.get("voice", ""),
+};
+function applySettings() {
+  const root = document.documentElement;
+  if (settings.theme === "auto") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", settings.theme);
+  document.body.classList.toggle("no-furigana", !settings.furigana);
+  $("#btn-furigana").setAttribute("aria-pressed", String(settings.furigana));
+  $("#set-furigana").checked = settings.furigana;
+  $("#set-autospeak").checked = settings.autospeak;
+  $("#set-rate").value = settings.rate;
+  $("#rate-label").textContent = "×" + Number(settings.rate).toFixed(2);
+  for (const b of $("#seg-theme").children) b.setAttribute("aria-pressed", String(b.dataset.v === settings.theme));
+}
+function setSetting(k, v) { settings[k] = v; store.set(k, v); applySettings(); }
+
+$("#btn-furigana").onclick = () => setSetting("furigana", !settings.furigana);
+$("#btn-settings").onclick = () => { fillVoices(); $("#settings").showModal(); };
+$("#settings-close").onclick = () => $("#settings").close();
+$("#seg-theme").onclick = (e) => { if (e.target.dataset.v) setSetting("theme", e.target.dataset.v); };
+$("#set-furigana").onchange = (e) => setSetting("furigana", e.target.checked);
+$("#set-autospeak").onchange = (e) => setSetting("autospeak", e.target.checked);
+$("#set-rate").oninput = (e) => setSetting("rate", Number(e.target.value));
+$("#set-voice").onchange = (e) => setSetting("voice", e.target.value);
+
+// ---------- speech (browser speechSynthesis, ja-JP) ----------
+const synth = window.speechSynthesis;
+if (!synth) document.body.classList.add("no-speech");
+const jaVoices = () => (synth ? synth.getVoices().filter((v) => /^ja(-|_|$)/i.test(v.lang)) : []);
+function fillVoices() {
+  const voices = jaVoices();
+  const sel = $("#set-voice");
+  sel.innerHTML = '<option value="">自动</option>' + voices.map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join("");
+  sel.value = voices.some((v) => v.voiceURI === settings.voice) ? settings.voice : "";
+  $("#voice-hint").textContent = !synth ? "此浏览器不支持朗读" : voices.length ? "" : "未找到日语语音，请在系统设置里添加日语语音包";
+}
+if (synth) synth.onvoiceschanged = () => { if ($("#settings").open) fillVoices(); };
+function speak(text) {
+  if (!synth || !text) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(plainJp(text));
+  u.lang = "ja-JP";
+  u.rate = settings.rate;
+  const voices = jaVoices();
+  u.voice = voices.find((v) => v.voiceURI === settings.voice) ?? voices.find((v) => /natural|online/i.test(v.name)) ?? voices[0] ?? null;
+  synth.speak(u);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-speak]");
+  if (b) { e.preventDefault(); e.stopPropagation(); speak(b.dataset.speak); }
+});
+const speakBtn = (text, cls = "") => `<button class="speak ${cls}" data-speak="${esc(text)}" title="朗读" aria-label="朗读">${SPEAKER}</button>`;
+
+/** Answer side of a card (shared by review and the card list). */
+function answerHtml(c, { headword = true } = {}) {
+  return [
+    headword ? `<div class="headword"><span class="jp" lang="ja">${safeHtml(c.ruby)}</span>${speakBtn(c.jp)}</div>` : "",
+    headword ? `<div class="meaning">${esc(c.meaning)}</div>` : "",
+    c.example ? `<div class="example"><div class="section-label">例句</div>
+      <div class="jp" lang="ja">${safeHtml(c.example.ruby ?? c.example.jp)}${speakBtn(c.example.jp, "sm")}</div>
+      ${c.example.zh ? `<div class="zh">${esc(c.example.zh)}</div>` : ""}</div>` : "",
+    c.note ? `<div class="note">${esc(c.note)}</div>` : "",
+    c.mistake ? `<div class="mistake">你的原话：<span lang="ja">${esc(c.mistake)}</span></div>` : "",
+  ].join("");
+}
+
+// ---------- stats in header ----------
+let lastStats = null;
+async function refreshStats() {
+  try {
+    lastStats = await api("/api/stats");
+    $("#hdr-due").textContent = `到期 ${lastStats.due} · 新卡 ${lastStats.new}`;
+    $("#hdr-due").classList.toggle("due", lastStats.due > 0);
+  } catch (e) { $("#hdr-due").textContent = "服务未连接"; }
+  return lastStats;
+}
+
+// ---------- shared filter facets ----------
+let facets = null;
+async function loadFacets() {
+  facets = (await api("/api/cards")).facets;
+  return facets;
+}
+
+// ---------- review ----------
+const rv = { view: "setup", scope: store.get("scope", ""), newLimit: store.get("newLimit", 10), limit: store.get("limit", 20), queue: [], flipped: false, tally: {}, history: [], total: 0 };
+const scopeParams = (scope) => {
+  const p = new URLSearchParams();
+  if (scope) { const i = scope.indexOf(":"); p.set(scope.slice(0, i), scope.slice(i + 1)); }
+  return p;
+};
+
+function scopeOptions() {
+  const opt = (v, label, n) => `<option value="${esc(v)}"${v === rv.scope ? " selected" : ""}>${esc(label)}${n != null ? `（${n}）` : ""}</option>`;
+  const interviews = facets.sources.filter(([s]) => s.startsWith("interview:"));
+  const interviewTotal = interviews.reduce((a, [, n]) => a + n, 0);
+  return [
+    opt("", "全部卡片"),
+    `<optgroup label="来源">`,
+    interviewTotal ? opt("source:interview", "全部面试卡片", interviewTotal) : "",
+    ...facets.sources.filter(([s]) => s.startsWith("deck:")).map(([s, n]) => opt("source:" + s, sourceName(s), n)),
+    ...interviews.map(([s, n]) => opt("source:" + s, sourceName(s), n)),
+    `</optgroup><optgroup label="类型">`,
+    ...facets.types.map(([t, n]) => opt("type:" + t, typeName(t), n)),
+    `</optgroup><optgroup label="标签">`,
+    ...facets.tags.map(([t, n]) => opt("tag:" + t, tagName(t), n)),
+    `</optgroup>`,
+  ].join("");
+}
+
+async function renderSetup() {
+  rv.view = "setup";
+  const el = $("#view-review");
+  if (!facets) await loadFacets();
+  const p = scopeParams(rv.scope);
+  p.set("limit", 1000); p.set("new", 0);
+  const due = await api("/api/due?" + p);
+  const s = lastStats ?? (await refreshStats());
+  const next = s?.nextDue ? `下一张卡 ${until(s.nextDue)}后到期` : "";
+  el.innerHTML = `
+    <div class="setup">
+      <div class="big-stats">
+        <div class="due${due.dueCount ? " has" : ""}"><b>${due.dueCount}</b><span>到期复习</span></div>
+        <div class="new"><b>${due.newCount}</b><span>未学新卡</span></div>
+        <div><b>${s?.reviewedToday ?? 0}</b><span>今天已复习</span></div>
+      </div>
+      <div class="setup-fields">
+        <label class="field">范围<select id="rv-scope">${scopeOptions()}</select></label>
+        <label class="field">新卡<input type="number" id="rv-new" min="0" max="100" value="${rv.newLimit}"></label>
+        <label class="field">本轮上限<input type="number" id="rv-limit" min="1" max="200" value="${rv.limit}"></label>
+      </div>
+      <div class="setup-foot">
+        <span class="muted" style="font-size:13px">${due.dueCount ? "先复习到期卡，再学新卡。" : next || "没有到期的卡，可以学几张新卡。"}</span>
+        <button class="btn primary" id="rv-start">开始复习 <kbd style="margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Enter</kbd></button>
+      </div>
+    </div>
+    <p class="keys"><span><kbd>Space</kbd> 翻面</span><span><kbd>1</kbd>–<kbd>4</kbd> 评分</span><span><kbd>R</kbd> 朗读</span><span><kbd>E</kbd> 朗读例句</span><span><kbd>F</kbd> 注音</span><span><kbd>Z</kbd> 撤销</span></p>`;
+  $("#rv-scope").onchange = (e) => { rv.scope = e.target.value; store.set("scope", rv.scope); renderSetup(); };
+  $("#rv-new").onchange = (e) => { rv.newLimit = Math.max(0, Number(e.target.value) || 0); store.set("newLimit", rv.newLimit); };
+  $("#rv-limit").onchange = (e) => { rv.limit = Math.max(1, Number(e.target.value) || 20); store.set("limit", rv.limit); };
+  $("#rv-start").onclick = startSession;
+}
+
+async function startSession() {
+  const p = scopeParams(rv.scope);
+  p.set("limit", rv.limit); p.set("new", rv.newLimit);
+  const data = await api("/api/due?" + p);
+  if (!data.cards.length) { toast("这个范围里没有要复习的卡"); return; }
+  Object.assign(rv, { view: "session", queue: data.cards, flipped: false, tally: { again: 0, hard: 0, good: 0, easy: 0 }, history: [], total: data.cards.length });
+  renderCard();
+}
+
+function renderCard() {
+  const el = $("#view-review");
+  const c = rv.queue[0];
+  if (!c) return renderDone();
+  const done = rv.history.length;
+  const left = rv.queue.length;
+  const isNew = c.srs.state === 0;
+  el.innerHTML = `
+    <div class="progress"><span>已答 ${done}</span><div class="bar"><i style="width:${(100 * done) / (done + left)}%"></i></div><span>剩余 ${left}</span></div>
+    <article class="card">
+      <div class="card-meta">
+        ${isNew ? '<span class="chip new">NEW</span>' : ""}
+        <span class="chip">${esc(typeName(c.type ?? "card"))}</span>
+        ${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}
+        <span class="src">${esc(sourceName(c.source))}</span>
+      </div>
+      <div class="prompt">${esc(c.prompt ?? c.meaning)}</div>
+      ${rv.flipped ? `<div class="answer">${answerHtml(c)}</div>`
+        : `<div class="say-hint">先用日语说出来（整句更好），再翻面对答案。</div>
+           <div class="flip-row"><button class="btn primary" id="rv-flip">显示答案 <kbd style="margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Space</kbd></button></div>`}
+    </article>
+    ${rv.flipped ? `<div class="grades">${RATING_KEYS.map((r, i) => `
+      <button class="grade" data-r="${r}"><b>${RATING_NAMES[r]}</b><small>${until(c.next[r])}</small><kbd>${i + 1}</kbd></button>`).join("")}</div>` : ""}
+    <div class="session-foot">
+      <button class="link-btn" id="rv-undo" ${rv.history.length ? "" : "disabled"}>撤销上一张</button>
+      <button class="link-btn" id="rv-quit">结束本轮</button>
+    </div>`;
+  $("#rv-flip")?.addEventListener("click", flip);
+  el.querySelectorAll(".grade").forEach((b) => (b.onclick = () => grade(b.dataset.r)));
+  $("#rv-undo").onclick = undo;
+  $("#rv-quit").onclick = renderDone;
+}
+
+function flip() {
+  if (rv.view !== "session" || rv.flipped) return;
+  rv.flipped = true;
+  renderCard();
+  if (settings.autospeak) speak(rv.queue[0].jp);
+}
+
+let busy = false;
+async function grade(rating) {
+  if (busy || rv.view !== "session" || !rv.flipped) return;
+  busy = true;
+  const c = rv.queue[0];
+  try {
+    const { card } = await api("/api/grade", { id: c.id, rating });
+    rv.queue.shift();
+    // Learning steps due within 20 minutes come back later in this round (like Anki's learn-ahead).
+    const requeue = new Date(card.srs.due) - Date.now() < 20 * 60000;
+    if (requeue) rv.queue.push(card);
+    rv.history.push({ id: c.id, rating, requeue });
+    rv.tally[rating]++;
+    rv.flipped = false;
+    renderCard();
+    refreshStats();
+  } catch (e) { toast("评分失败：" + e.message); }
+  finally { busy = false; }
+}
+
+async function undo() {
+  if (busy || !rv.history.length) return;
+  busy = true;
+  try {
+    const { card } = await api("/api/undo", {});
+    const last = rv.history.pop();
+    if (last.requeue) {
+      const i = rv.queue.findLastIndex((c) => c.id === last.id);
+      if (i >= 0) rv.queue.splice(i, 1);
+    }
+    rv.tally[last.rating]--;
+    rv.queue.unshift(card);
+    rv.view = "session";
+    rv.flipped = true;
+    renderCard();
+    refreshStats();
+  } catch (e) { toast("无法撤销：" + e.message); }
+  finally { busy = false; }
+}
+
+async function renderDone() {
+  rv.view = "done";
+  const s = await refreshStats();
+  const n = rv.history.length;
+  $("#view-review").innerHTML = `
+    <div class="setup done">
+      <div><h2 lang="ja">お疲れさまでした</h2><div class="muted">本轮答了 ${n} 次${rv.queue.length ? `，还有 ${rv.queue.length} 张没答` : ""}</div></div>
+      <div class="tally">${RATING_KEYS.map((r) => `<div><b style="color:var(--${r})">${rv.tally[r] ?? 0}</b><span class="muted">${RATING_NAMES[r]}</span></div>`).join("")}</div>
+      <div class="muted" style="font-size:13px">${s?.due ? `还有 ${s.due} 张到期` : s?.nextDue ? `下一张卡 ${until(s.nextDue)}后到期` : ""}</div>
+      <div class="setup-foot" style="justify-content:center">
+        <button class="btn" id="rv-undo2" ${n ? "" : "disabled"}>撤销上一张</button>
+        <button class="btn primary" id="rv-again">再来一轮</button>
+      </div>
+    </div>`;
+  $("#rv-again").onclick = renderSetup;
+  $("#rv-undo2").onclick = undo;
+}
+
+// ---------- cards browser ----------
+const cf = store.get("cardFilters", { q: "", source: "", type: "", tag: "", state: "" });
+let cardsTimer;
+function fillCardFilters() {
+  const opts = (all, list, name, cur) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(name(v))}（${n}）</option>`).join("");
+  const interviews = facets.sources.filter(([s]) => s.startsWith("interview:"));
+  const srcList = [...(interviews.length ? [["interview", interviews.reduce((a, [, n]) => a + n, 0)]] : []), ...facets.sources.filter(([s]) => s.startsWith("deck:")), ...interviews];
+  $("#f-source").innerHTML = opts("全部来源", srcList, (s) => (s === "interview" ? "全部面试" : sourceName(s)), cf.source);
+  $("#f-type").innerHTML = opts("全部类型", facets.types, typeName, cf.type);
+  $("#f-tag").innerHTML = opts("全部标签", facets.tags, tagName, cf.tag);
+  $("#f-state").value = cf.state;
+  $("#f-q").value = cf.q;
+}
+async function renderCards() {
+  if (!facets) await loadFacets();
+  fillCardFilters();
+  await loadCards();
+}
+let cardsReq = 0;
+async function loadCards() {
+  store.set("cardFilters", cf);
+  const p = new URLSearchParams();
+  for (const k of ["q", "source", "type", "tag"]) if (cf[k]) p.set(k, cf[k]);
+  const req = ++cardsReq;
+  let { cards } = await api("/api/cards?" + p);
+  if (req !== cardsReq) return; // a newer filter change is already in flight
+  if (cf.state) cards = cards.filter((c) => (cf.state === "due" ? isDue(c) : cf.state === "new" ? c.srs.state === 0 : cf.state === "review" ? c.srs.state === 2 : c.srs.state === 1 || c.srs.state === 3));
+  $("#card-count").textContent = `${cards.length} 张卡片`;
+  $("#card-list").innerHTML = cards.length ? cards.map(cardItem).join("") : '<div class="empty"><b>没有找到卡片</b>换个关键词或筛选条件试试。</div>';
+}
+function cardItem(c) {
+  const st = c.srs.state;
+  const status = st === 0 ? '<span class="chip new">新卡</span>' : isDue(c) ? '<span class="chip due">到期</span>' : `<span class="chip">${STATE_NAMES[st]} · ${until(c.srs.due)}后</span>`;
+  return `<details class="item">
+    <summary>
+      <span class="jp" lang="ja">${safeHtml(c.ruby)}</span>
+      <span class="side">${status}<span class="chip">${esc(typeName(c.type ?? "card"))}</span></span>
+      <span class="mean">${esc(c.meaning)}</span>
+    </summary>
+    <div class="body">
+      <div class="prompt-line"><span class="section-label">提示　</span>${esc(c.prompt ?? "")}</div>
+      ${answerHtml(c, { headword: false })}
+      <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}<span class="chip">${esc(c.id)}</span></div>
+    </div>
+  </details>`;
+}
+$("#f-q").oninput = (e) => { cf.q = e.target.value; clearTimeout(cardsTimer); cardsTimer = setTimeout(loadCards, 180); };
+for (const k of ["source", "type", "tag", "state"]) $("#f-" + k).onchange = (e) => { cf[k] = e.target.value; loadCards(); };
+
+// ---------- interview reviews ----------
+async function renderReviews(id) {
+  const list = await api("/api/interviews");
+  const wrap = $("#reviews");
+  if (!list.length) {
+    wrap.classList.remove("reading");
+    $("#iv-list").innerHTML = "";
+    $("#doc").innerHTML = '<div class="empty"><b>还没有面试记录</b>在 Claude Code 里用 <code>/interview</code> 做一场模拟面试，结束后用 <code>/review</code> 复盘，就会出现在这里。</div>';
+    wrap.querySelector(".doc-pane").style.display = "block";
+    return;
+  }
+  wrap.querySelector(".doc-pane").style.display = "";
+  const wide = matchMedia("(min-width: 721px)").matches;
+  const current = id ?? (wide ? list.find((i) => i.hasReview)?.id : null);
+  wrap.classList.toggle("reading", Boolean(id));
+  $("#iv-list").innerHTML = list.map((i) => `
+    <a href="#reviews/${encodeURIComponent(i.id)}" ${i.id === current ? 'aria-current="page"' : ""}>
+      <span class="t">${safeHtml(i.title.replace(/^面试复盘[:：]\s*/, ""))}</span>
+      <span class="s">${esc(i.id)} · ${i.hasReview ? `${i.cards} 张卡` : "未复盘"}</span>
+    </a>`).join("");
+  const doc = $("#doc");
+  if (!current) { doc.innerHTML = ""; return; }
+  try {
+    const { markdown } = await api(`/api/interviews/${encodeURIComponent(current)}/review`);
+    doc.innerHTML = renderMarkdown(markdown);
+  } catch {
+    doc.innerHTML = `<div class="empty"><b>这场面试还没有复盘</b>在 Claude Code 里运行 <code>/review ${esc(current)}</code> 生成复盘。</div>`;
+  }
+  if (id) window.scrollTo({ top: 0 });
+}
+
+// Small Markdown renderer: headings, lists, tables, quotes, code, bold/italic/links. HTML is escaped except ruby & co.
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(esc(c)) - 1}\u0000`);
+  s = safeHtml(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+}
+function renderMarkdown(md) {
+  const lines = md.replace(/<!--[\s\S]*?-->/g, "").replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const isTableSep = (l) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+  const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => inline(c.trim().replace(/\\\|/g, "|")));
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    let m;
+    if ((m = line.match(/^```/))) {
+      const buf = [];
+      for (i++; i < lines.length && !/^```/.test(lines[i]); i++) buf.push(lines[i]);
+      i++;
+      out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`);
+    } else if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+      out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); i++;
+    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      out.push("<hr>"); i++;
+    } else if (line.trim().startsWith("|") && isTableSep(lines[i + 1] ?? "")) {
+      const head = cells(line);
+      const rows = [];
+      for (i += 2; i < lines.length && lines[i].trim().startsWith("|"); i++) rows.push(cells(lines[i]));
+      out.push(`<div class="table-wrap"><table><thead><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+    } else if (/^>\s?/.test(line)) {
+      const buf = [];
+      for (; i < lines.length && /^>\s?/.test(lines[i]); i++) buf.push(lines[i].replace(/^>\s?/, ""));
+      out.push(`<blockquote>${renderMarkdown(buf.join("\n"))}</blockquote>`);
+    } else if (LIST.test(line)) {
+      const items = [];
+      for (; i < lines.length; i++) {
+        const l = lines[i];
+        const lm = l.match(LIST);
+        if (lm) items.push({ indent: lm[1].replace(/\t/g, "    ").length, ordered: /\d/.test(lm[2]), text: [lm[3]] });
+        else if (l.trim() && /^\s/.test(l) && items.length) items.at(-1).text.push(l.trim());
+        else if (!l.trim() && LIST.test(lines[i + 1] ?? "")) continue;
+        else break;
+      }
+      out.push(renderList(items));
+    } else {
+      const buf = [];
+      for (; i < lines.length && lines[i].trim() && !/^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s|\s*([-*_])(\s*\3){2,}\s*$)/.test(lines[i]) && !(lines[i].trim().startsWith("|") && isTableSep(lines[i + 1] ?? "")); i++) buf.push(lines[i].trim());
+      if (!buf.length) { buf.push(lines[i].trim()); i++; }
+      out.push(`<p>${buf.map(inline).join("<br>")}</p>`);
+    }
+  }
+  return out.join("\n");
+}
+function renderList(items) {
+  let html = "";
+  const stack = [];
+  for (const it of items) {
+    while (stack.length && it.indent < stack.at(-1).indent) html += `</li></${stack.pop().tag}>`;
+    if (!stack.length || it.indent > stack.at(-1).indent) {
+      const tag = it.ordered ? "ol" : "ul";
+      stack.push({ indent: it.indent, tag });
+      html += `<${tag}>`;
+    } else html += "</li>";
+    html += `<li>${it.text.map(inline).join("<br>")}`;
+  }
+  while (stack.length) html += `</li></${stack.pop().tag}>`;
+  return html;
+}
+
+// ---------- routing & keyboard ----------
+const VIEWS = ["review", "cards", "reviews"];
+async function route() {
+  const [tab, ...rest] = (location.hash.slice(1) || "review").split("/");
+  const view = VIEWS.includes(tab) ? tab : "review";
+  for (const v of VIEWS) $("#view-" + v).hidden = v !== view;
+  document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  try {
+    if (view === "review") { if (rv.view === "setup") await renderSetup(); }
+    else if (view === "cards") { facets = null; await renderCards(); }
+    else await renderReviews(rest.length ? decodeURIComponent(rest.join("/")) : null);
+  } catch (e) {
+    $("#view-" + view).innerHTML = `<div class="empty"><b>连接不到本地服务</b>请先运行 <code>npm run web</code>，再刷新页面。<br><small>${esc(e.message)}</small></div>`;
+  }
+}
+window.addEventListener("hashchange", route);
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.("input, select, textarea, dialog")) return;
+  const k = e.key.toLowerCase();
+  if (k === "f") { setSetting("furigana", !settings.furigana); return; }
+  if ($("#view-review").hidden) return;
+  if (rv.view === "setup" && k === "enter") { e.preventDefault(); $("#rv-start")?.click(); return; }
+  if (rv.view === "done" && k === "enter") { e.preventDefault(); renderSetup(); return; }
+  if (k === "z" || k === "u") { e.preventDefault(); undo(); return; }
+  if (rv.view !== "session") return;
+  const c = rv.queue[0];
+  if (k === " " || k === "enter") { e.preventDefault(); flip(); return; }
+  if (rv.flipped && /^[1-4]$/.test(k)) { e.preventDefault(); grade(RATING_KEYS[Number(k) - 1]); return; }
+  if (rv.flipped && k === "r") speak(c.jp);
+  if (rv.flipped && k === "e" && c.example) speak(c.example.jp);
+});
+
+applySettings();
+refreshStats();
+route();
+</script>
+</body>
+</html>
