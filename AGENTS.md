@@ -16,6 +16,7 @@ AI 编程助手（Claude Code / Codex）本身就是面试官，脚本负责注�
 | 模拟面试（例：「面试 SEGA 45分钟」） | `workflows/interview.md` | `/interview` |
 | 复盘面试、生成卡片 | `workflows/review.md` | `/review` |
 | 练卡片、背单词 | `workflows/quiz.md` | `/quiz` |
+| 自由会话：问日语问题、用日语聊天，并生成卡片 | `workflows/study.md` | `/study` |
 | 面试前调研某公司 | `workflows/prep.md` | `/prep` |
 
 ## 目录
@@ -27,6 +28,7 @@ scripts/
   session.mjs         面试计时、记录（start/status/log/end/hook）
   cards.mjs           卡片：add/import/due/grade/stats/render/export-anki（FSRS 调度）
   furigana.mjs        注音（kuromoji）
+  study-card.mjs      自由会话的加卡（校验必须有例句、跳过卡片库里已有的词）
   build-review.mjs    review.src.md → review.md（加注音、插入卡片）
   web.mjs             本地 Web 服务（`npm run web`）：面试/调研、复习卡片、浏览复盘
   lib/agent.mjs       Web 面试/调研的 Agent SDK 会话（工具白名单：只能写 data/、只能运行 node scripts/*.mjs）

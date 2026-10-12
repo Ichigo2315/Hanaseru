@@ -4,7 +4,7 @@ import path from "node:path";
 import { DATA, loadConfig, readJson, writeJson } from "./store.mjs";
 
 const FILE = path.join(DATA, "settings.json");
-export const ROLES = ["interviewer", "review", "prep"];
+export const ROLES = ["interviewer", "review", "prep", "study"];
 export const MODELS = ["", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]; // "" = follow Claude Code's own setting
 export const EFFORTS = ["", "low", "medium", "high", "xhigh", "max"];
 export const THINKING = ["", "disabled"]; // "" = model default (adaptive)
@@ -13,6 +13,7 @@ const BUILTIN = {
   interviewer: { model: "claude-sonnet-5-5", effort: "", thinking: "", fast: false },
   review: { model: "claude-opus-5-5", effort: "", thinking: "", fast: false },
   prep: { model: "claude-sonnet-5-5", effort: "", thinking: "", fast: false, maxTurns: null },
+  study: { model: "claude-sonnet-5-5", effort: "", thinking: "", fast: false },
 };
 
 function clean(role, v = {}) {

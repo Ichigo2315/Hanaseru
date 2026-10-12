@@ -1,5 +1,7 @@
 // Card storage, filtering and FSRS scheduling shared by the CLI (cards.mjs) and the web server (web.mjs).
-import { Rating, State, TypeConvert, fsrs } from "ts-fsrs";
+import crypto from "node:crypto";
+import { Rating, State, TypeConvert, createEmptyCard, fsrs } from "ts-fsrs";
+import { stripOverrides, toReading, toRuby } from "./furigana.mjs";
 import { CARDS_FILE, readJson, writeJson } from "./store.mjs";
 
 export { State };
@@ -11,6 +13,47 @@ export const loadCards = () => readJson(CARDS_FILE, []);
 export const saveCards = (cards) => writeJson(CARDS_FILE, cards);
 
 const OVERRIDE = /\{([^|{}]+)\|[^{}]+\}/g;
+
+/** Card with id, furigana and reading filled in (id derives from source + Japanese when not given). */
+export async function prepareCard(item, source) {
+  const jp = item.jp.trim();
+  const card = { ...item, jp, source: item.source ?? source ?? "manual" };
+  card.id ??= "c-" + crypto.createHash("sha1").update(`${card.source}|${stripOverrides(jp)}`).digest("hex").slice(0, 8);
+  card.ruby = await toRuby(jp);
+  card.reading = await toReading(jp);
+  if (card.example?.jp) card.example = { ...card.example, ruby: await toRuby(card.example.jp) };
+  return card;
+}
+
+/** Add or update cards (matched by id), keeping the review history of existing ones. Returns [{ card, created }]. */
+export async function upsertCards(items, source) {
+  const cards = loadCards();
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const out = [];
+  for (const item of items) {
+    const card = await prepareCard(item, source);
+    const old = byId.get(card.id);
+    card.srs = old?.srs ?? createEmptyCard(new Date());
+    card.created = old?.created ?? new Date().toISOString();
+    byId.set(card.id, card);
+    out.push({ card, created: !old });
+  }
+  saveCards([...byId.values()]);
+  return out;
+}
+
+/** Delete a card by id. Returns the removed card, or null. */
+export function removeCard(id) {
+  const cards = loadCards();
+  const i = cards.findIndex((c) => c.id === id);
+  if (i < 0) return null;
+  const [card] = cards.splice(i, 1);
+  saveCards(cards);
+  return card;
+}
+
+/** Japanese without override markup, for comparing cards across decks. */
+export const plainJp = (s) => stripOverrides(String(s ?? "")).trim();
 
 /** Text a search query is matched against (overrides stripped, lowercased). */
 function haystack(c) {

@@ -368,6 +368,11 @@ dialog::backdrop { background: rgb(0 0 0 / 35%); }
 dialog h2 { margin: 0 0 16px; font-size: 17px; }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .set-row:last-of-type { border-bottom: 0; }
+.mic-test { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; padding: 10px 0 4px; }
+.mic-test .meter { height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.mic-test .meter i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 8px; transition: width .08s linear; }
+.mic-test-text { grid-column: 1 / -1; font-size: 13px; color: var(--muted); min-height: 1.6em; line-height: 1.6; }
+.mic-test-text.heard { color: var(--ink); font-family: var(--font-ja); font-size: 15px; }
 .set-row span small { display: block; color: var(--muted); font-size: 12px; }
 .seg { display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 9px; }
 .seg button { border: 0; background: none; padding: 4px 10px; border-radius: 7px; font-size: 13px; color: var(--muted); }
@@ -431,6 +436,38 @@ input[type="text"] { border: 1px solid var(--line); background: var(--surface); 
 .composer .btn.primary { height: 44px; }
 .composer-hint { grid-column: 1 / -1; font-size: 12px; color: var(--faint); }
 
+/* ---------- free study ---------- */
+.composer.study { grid-template-columns: auto auto 1fr auto; }
+.mic-lang {
+  width: 36px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--accent);
+  font: 600 14px/1 var(--font-ja); cursor: pointer;
+}
+.mic-lang:hover { border-color: var(--accent); }
+.composer.study textarea { font-family: var(--font-zh); }
+.study-intro {
+  display: grid; gap: 12px; padding: 18px 20px; margin-bottom: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.study-intro p { margin: 0; color: var(--muted); line-height: 1.8; }
+.ex-qs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ex-q {
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px; font-size: 13.5px; cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.ex-q:hover { border-color: var(--accent); color: var(--accent); }
+.msg.cards { justify-self: stretch; max-width: 100%; padding: 0; background: none; border: 0; }
+.study-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.study-card {
+  --type: var(--faint); position: relative; overflow: hidden; display: grid; gap: 6px; align-content: start;
+  padding: 14px 16px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+.study-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--type); }
+.study-card .sc-ex { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 2px; font: 14.5px/1.9 var(--font-ja); }
+.study-card .sc-zh, .study-card .sc-note, .study-card .sc-prompt { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.study-card .sc-foot { display: flex; justify-content: flex-end; }
+.study-card.deleted { opacity: .55; }
+.study-card.deleted .tile-jp { text-decoration: line-through; }
+
 dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 dialog.wide { width: min(560px, calc(100vw - 32px)); }
 .role-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; display: grid; gap: 8px; }
@@ -491,6 +528,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
     <nav class="tabs" aria-label="页面">
       <a href="#interview" data-tab="interview">面试</a>
       <a href="#review" data-tab="review">复习</a>
+      <a href="#study" data-tab="study">会话</a>
       <a href="#cards" data-tab="cards">卡组</a>
       <a href="#reviews" data-tab="reviews">复盘</a>
     </nav>
@@ -559,6 +597,34 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
     </div>
   </section>
 
+  <section id="view-study" hidden>
+    <div class="chat-head">
+      <h2>自由会话</h2>
+      <span class="chip" id="st-model" title="本次实际使用的模型（以 Claude Code 返回为准）" hidden></span>
+      <button class="icon-btn" id="st-cards" title="在卡组里查看自由会话生成的卡片">会话卡片</button>
+      <button class="icon-btn" id="st-new" title="清空对话，开始新的学习" hidden>新对话</button>
+    </div>
+    <div class="study-intro" id="st-intro">
+      <p>想问什么都可以：单词、文法、敬语、某句话日语怎么说、近义词有什么区别……AI 讲解完会把知识点做成卡片（每张都带例句），直接加入卡片库，在「复习」里练。</p>
+      <div class="ex-qs" id="st-examples">
+        <button type="button" class="ex-q">かなり是什么意思？怎么用？</button>
+        <button type="button" class="ex-q">「〜わけではない」和「〜とは限らない」有什么区别？</button>
+        <button type="button" class="ex-q">“我想参与大型系统的开发”日语怎么说比较自然？</button>
+        <button type="button" class="ex-q">「させていただきます」什么时候用会显得过度？</button>
+      </div>
+    </div>
+    <div id="st-notice"></div>
+    <div class="msgs" id="st-msgs"></div>
+    <div class="typing" id="st-typing"></div>
+    <form class="composer study" id="st-composer">
+      <button type="button" class="mic" id="st-mic" title="语音输入" aria-label="语音输入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg></button>
+      <button type="button" class="mic-lang" id="st-lang" title="语音识别的语言：日语 / 中文（点击切换）"></button>
+      <textarea id="st-input" rows="1" placeholder="提问或用日语聊天…"></textarea>
+      <button class="btn primary" id="st-send">发送</button>
+      <div class="composer-hint" id="st-hint">点麦克风说话，「日 / 中」切换识别语言，确认文字后发送（Enter 发送，Shift+Enter 换行）。生成的卡片会显示在对话里，不想要可以直接删掉。</div>
+    </form>
+  </section>
+
   <section id="view-review" class="review-wrap" hidden></section>
 
   <section id="view-cards" hidden>
@@ -613,6 +679,13 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   <div class="set-row"><span>翻面自动朗读</span><input type="checkbox" id="set-autospeak"></div>
   <div class="set-row"><span>朗读速度 <small id="rate-label"></small></span><input type="range" id="set-rate" min="0.6" max="1.3" step="0.05"></div>
   <div class="set-row"><span>日语语音<small id="voice-hint"></small></span><select id="set-voice" style="max-width:190px"></select></div>
+  <h2 style="margin-top:18px">麦克风</h2>
+  <div class="set-row"><span>输入设备<small id="mic-hint"></small></span><select id="set-mic" style="max-width:220px"></select></div>
+  <div class="mic-test">
+    <button class="btn" id="mic-test" type="button">测试麦克风</button>
+    <div class="meter" aria-hidden="true"><i id="mic-level"></i></div>
+    <div class="mic-test-text" id="mic-test-text">点「测试麦克风」后说一句日语：音量条会跟着跳动，下面会显示识别出的文字。</div>
+  </div>
   <h2 style="margin-top:18px">模型</h2>
   <p class="help">面试和调研通过本机的 Claude Code 进行，用你自己的登录。修改后从下一场面试/调研开始生效；面试结束进入复盘时自动切换到「复盘」的设置。</p>
   <div id="model-settings"><p class="help">加载中…</p></div>
@@ -653,7 +726,7 @@ const DECK_NAMES = { "deck:business-ja": "商务日语", "deck:expressions-ja": 
 const STATE_NAMES = ["新卡", "学习中", "已掌握", "重学"];
 const RATING_NAMES = { again: "重来", hard: "困难", good: "良好", easy: "简单" };
 const RATING_KEYS = ["again", "hard", "good", "easy"];
-const sourceName = (s) => DECK_NAMES[s] ?? (s.startsWith("interview:") ? "面试 " + s.slice(10) : s);
+const sourceName = (s) => DECK_NAMES[s] ?? (s.startsWith("interview:") ? "面试 " + s.slice(10) : s.startsWith("study:") ? "会话 " + s.slice(6) : s);
 const typeName = (t) => TYPE_NAMES[t] ?? t;
 const tagName = (t) => TAG_NAMES[t] ?? t;
 
@@ -700,6 +773,7 @@ const settings = {
   autospeak: store.get("autospeak", false),
   rate: store.get("rate", 0.9),
   voice: store.get("voice", ""),
+  mic: store.get("mic", ""),
 };
 function applySettings() {
   const root = document.documentElement;
@@ -957,7 +1031,9 @@ let cardsTimer;
 function fillCardFilters() {
   const opts = (all, list, name, cur) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(name(v))}（${n}）</option>`).join("");
   const interviews = facets.sources.filter(([s]) => s.startsWith("interview:"));
-  const srcList = [...facets.sources.filter(([s]) => s.startsWith("deck:")), ...(interviews.length ? [["interview", interviews.reduce((a, [, n]) => a + n, 0)]] : []), ...interviews];
+  const studies = facets.sources.filter(([s]) => s.startsWith("study:"));
+  const group = (key, list) => (list.length ? [[key, list.reduce((a, [, n]) => a + n, 0)]] : []);
+  const srcList = [...facets.sources.filter(([s]) => s.startsWith("deck:")), ...group("study", studies), ...group("interview", interviews), ...interviews];
   // A saved filter can point at a deck, type or tag that no longer exists; drop it instead of showing an empty list.
   if (!srcList.some(([v]) => v === cf.source)) cf.source = "";
   if (!facets.types.some(([v]) => v === cf.type)) cf.type = "";
@@ -966,7 +1042,7 @@ function fillCardFilters() {
   const chip = (k, v, label, n, style = "") =>
     `<button type="button" class="fchip${style ? " typed" : ""}" data-k="${k}" data-v="${esc(v)}"${style ? ` style="${style}"` : ""}>${esc(label)}<span class="n">${n}</span></button>`;
   $("#f-source").innerHTML = '<span class="row-label">来源</span>' + chip("source", "", "全部", total) +
-    srcList.map(([v, n]) => chip("source", v, v === "interview" ? "全部面试" : sourceName(v), n)).join("");
+    srcList.map(([v, n]) => chip("source", v, v === "interview" ? "全部面试" : v === "study" ? "自由会话" : sourceName(v), n)).join("");
   $("#f-type").innerHTML = '<span class="row-label">类型</span>' + chip("type", "", "全部", total) +
     facets.types.map(([v, n]) => chip("type", v, typeName(v), n, typeVar({ type: v }))).join("");
   $("#f-tag").innerHTML = opts("全部标签", facets.tags, tagName, cf.tag);
@@ -1211,8 +1287,8 @@ function renderList(items) {
 
 // ---------- model settings ----------
 const MODEL_OPTIONS = [["", "默认（跟随 Claude Code 设置）"], ["claude-opus-5-5", "Opus 5.5"], ["claude-sonnet-5-5", "Sonnet 5.5"], ["claude-haiku-5-5", "Haiku 5.5"]];
-const ROLE_NAMES = { interviewer: "面试官", review: "复盘", prep: "调研" };
-const ROLE_HELP = { interviewer: "每轮对话都要等它回复，建议用响应快的模型。", review: "面试结束后整理复盘、写卡片，质量更重要。", prep: "联网搜索并整理成文档。" };
+const ROLE_NAMES = { interviewer: "面试官", review: "复盘", prep: "调研", study: "自由会话" };
+const ROLE_HELP = { interviewer: "每轮对话都要等它回复，建议用响应快的模型。", review: "面试结束后整理复盘、写卡片，质量更重要。", prep: "联网搜索并整理成文档。", study: "回答日语问题并生成卡片，响应快更顺手。" };
 const FAST_REASONS = {
   free: "当前账号不支持 fast mode", preference: "Claude Code 设置里关闭了 fast mode", extra_usage_disabled: "需要先在 claude.ai 开启 usage credits",
   network_error: "fast mode 可用性检查失败（网络）", not_first_party: "只支持 Anthropic 直连", disabled_by_env: "被环境变量禁用",
@@ -1443,33 +1519,228 @@ function speakJapanese(text) {
   if (t && !document.hidden) speak(t);
 }
 
-// Speech-to-text (browser Web Speech API, ja-JP) into the input box; the user checks it before sending.
+// ---------- voice input (browser Web Speech API) ----------
+// Text goes into the input box; the user checks it before sending. The input device chosen in settings is
+// handed to recognition as an audio track; browsers that don't take a track keep using the system default mic.
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!Recognition) { $("#btn-mic").hidden = true; $("#composer-hint").textContent = "此浏览器不支持语音识别（请用 Chrome 或 Edge），可以用 Win+H 语音输入。想不起来的词直接说中文或打 ？。"; }
-function stopMic() { if (iv.rec) { iv.rec.stop(); iv.rec = null; $("#btn-mic").classList.remove("on"); } }
-$("#btn-mic").onclick = () => {
-  if (iv.rec) return stopMic();
+async function deviceTrack() {
+  if (!settings.mic || !navigator.mediaDevices?.getUserMedia) return null;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: settings.mic } } });
+    return stream.getAudioTracks()[0];
+  } catch { return null; } // device unplugged or permission denied → fall back to the default mic
+}
+/** Start recognition; onText gets the full transcript so far. Returns { stop }. */
+async function listen({ lang = "ja-JP", onText, onEnd }) {
   const rec = new Recognition();
-  rec.lang = "ja-JP";
+  rec.lang = lang;
   rec.continuous = true;
   rec.interimResults = true;
-  const base = input.value ? input.value.replace(/\s*$/, "") + " " : "";
-  rec.onresult = (e) => {
-    let text = "";
-    for (const r of e.results) text += r[0].transcript;
-    input.value = base + text;
-    autosize();
-  };
+  const track = await deviceTrack();
+  rec.onresult = (e) => { let text = ""; for (const r of e.results) text += r[0].transcript; onText(text); };
   rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast("语音识别出错：" + e.error); };
-  rec.onend = () => { if (iv.rec === rec) stopMic(); };
+  rec.onend = () => { track?.stop(); onEnd?.(); };
   synth?.cancel();
-  rec.start();
-  iv.rec = rec;
-  $("#btn-mic").classList.add("on");
+  if (track) { try { rec.start(track); } catch { rec.start(); } } else rec.start();
+  return { stop: () => rec.stop() };
+}
+/** Wire a mic button to a textarea; lang() gives the recognition language at press time. */
+function micButton(btn, box, resize, lang = () => "ja-JP") {
+  let session = null;
+  const stop = () => { session?.stop(); session = null; btn.classList.remove("on"); };
+  btn.onclick = async () => {
+    if (session) return stop();
+    btn.classList.add("on");
+    const base = box.value ? box.value.replace(/\s*$/, "") + " " : "";
+    session = await listen({ lang: lang(), onText: (t) => { box.value = base + t; resize(); }, onEnd: () => { session = null; btn.classList.remove("on"); } });
+  };
+  return stop;
+}
+const stopMic = micButton($("#btn-mic"), input, autosize);
+if (!Recognition) {
+  $("#btn-mic").hidden = $("#st-mic").hidden = $("#st-lang").hidden = true;
+  $("#st-hint").textContent = "此浏览器不支持语音识别（请用 Chrome 或 Edge），可以用 Win+H 语音输入。";
+  $("#composer-hint").textContent = "此浏览器不支持语音识别（请用 Chrome 或 Edge），可以用 Win+H 语音输入。想不起来的词直接说中文或打 ？。";
+}
+
+// Settings: choose the input device, and test it (level meter + live recognition).
+async function fillMics() {
+  const sel = $("#set-mic");
+  const devices = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])) ?? [];
+  const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications");
+  const named = mics.some((d) => d.label);
+  sel.innerHTML = '<option value="">系统默认</option>' + mics.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || `麦克风 ${i + 1}`)}</option>`).join("");
+  sel.value = mics.some((d) => d.deviceId === settings.mic) ? settings.mic : "";
+  $("#mic-hint").textContent = !Recognition ? "此浏览器不支持语音识别，请用 Chrome 或 Edge"
+    : !named ? "点「测试麦克风」允许使用麦克风后，会显示设备名称"
+    : "如果识别时用的不是这个设备，请在 Windows「声音设置」里把它设为默认输入设备";
+}
+const micTest = { stream: null, ctx: null, raf: 0, rec: null, timer: 0 };
+function stopMicTest() {
+  cancelAnimationFrame(micTest.raf);
+  clearTimeout(micTest.timer);
+  micTest.rec?.stop();
+  micTest.stream?.getTracks().forEach((t) => t.stop());
+  micTest.ctx?.close();
+  Object.assign(micTest, { stream: null, ctx: null, rec: null });
+  $("#mic-level").style.width = "0";
+  $("#mic-test").textContent = "测试麦克风";
+}
+$("#mic-test").onclick = async () => {
+  if (micTest.stream) return stopMicTest();
+  const out = $("#mic-test-text");
+  try {
+    micTest.stream = await navigator.mediaDevices.getUserMedia({ audio: settings.mic ? { deviceId: { exact: settings.mic } } : true });
+  } catch (e) {
+    out.className = "mic-test-text";
+    out.textContent = e.name === "NotAllowedError" ? "浏览器没有获得麦克风权限：点地址栏左侧的图标允许麦克风，再试一次。" : "打不开这个麦克风：" + e.message;
+    return;
+  }
+  fillMics(); // labels become available once permission is granted
+  $("#mic-test").textContent = "停止测试";
+  micTest.ctx = new AudioContext();
+  const analyser = micTest.ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  micTest.ctx.createMediaStreamSource(micTest.stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  const tick = () => {
+    analyser.getFloatTimeDomainData(buf);
+    const rms = Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length);
+    $("#mic-level").style.width = Math.min(100, rms * 400) + "%";
+    micTest.raf = requestAnimationFrame(tick);
+  };
+  tick();
+  out.className = "mic-test-text";
+  out.textContent = "请说一句日语…";
+  if (Recognition) micTest.rec = await listen({ onText: (t) => { out.className = "mic-test-text heard"; out.textContent = t; } });
+  micTest.timer = setTimeout(stopMicTest, 15000);
 };
+$("#set-mic").onchange = (e) => { stopMicTest(); setSetting("mic", e.target.value); };
+$("#settings").addEventListener("close", stopMicTest);
+$("#btn-settings").addEventListener("click", fillMics);
+
+// ---------- free study (Agent SDK session on the server's "study" channel) ----------
+const st = { session: null, messages: [], nodes: new Map(), es: null };
+function studyConnect() {
+  if (st.es) return;
+  st.es = new EventSource("/api/agent/events?ch=study");
+  st.es.addEventListener("snapshot", (e) => { const d = JSON.parse(e.data); st.session = d.session; st.messages = d.messages; studyRender(true); });
+  st.es.addEventListener("meta", (e) => { st.session = JSON.parse(e.data); studyRender(false); });
+  st.es.addEventListener("bubble", (e) => {
+    const b = JSON.parse(e.data);
+    const i = st.messages.findIndex((m) => m.id === b.id);
+    if (i >= 0) st.messages[i] = b; else st.messages.push(b);
+    studyBubble(b);
+    studyRender(false);
+    if (b.role === "cards") refreshStats();
+  });
+  st.es.addEventListener("delta", (e) => {
+    const { id, text } = JSON.parse(e.data);
+    const b = st.messages.find((m) => m.id === id);
+    if (!b) return;
+    b.text += text;
+    b.done = false;
+    studyBubble(b);
+  });
+  st.es.onerror = () => { $("#st-typing").textContent = "与本地服务的连接中断，正在重连…"; };
+}
+
+function studyCardHtml(c) {
+  return `<div class="study-card${c.deleted ? " deleted" : ""}" style="${typeVar(c)}">
+    <span class="tile-top">${typeTag(c)}<span class="status ${c.deleted ? "st-browse" : "st-new"}">${c.deleted ? "已删除" : "已加入卡片库"}</span></span>
+    <span class="tile-jp" lang="ja">${safeHtml(c.ruby)}</span>
+    <span class="tile-mean">${esc(c.meaning)}</span>
+    <div class="sc-prompt">提示：${esc(c.prompt ?? "")}</div>
+    ${c.example ? `<div class="sc-ex" lang="ja">${safeHtml(c.example.ruby ?? c.example.jp)}${speakBtn(c.example.jp, "sm")}</div><div class="sc-zh">${esc(c.example.zh ?? "")}</div>` : ""}
+    ${c.note ? `<div class="sc-note">${esc(c.note)}</div>` : ""}
+    ${c.deleted ? "" : `<div class="sc-foot"><button type="button" class="link-btn" data-del="${esc(c.id)}">删除这张卡</button></div>`}
+  </div>`;
+}
+function studyBubble(b) {
+  const stick = nearBottom();
+  let el = st.nodes.get(b.id);
+  if (!el) {
+    el = document.createElement("div");
+    st.nodes.set(b.id, el);
+    $("#st-msgs").append(el);
+  }
+  if (b.role === "assistant" && !b.text.trim()) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}`;
+  if (b.role === "cards") el.innerHTML = `<div class="study-cards">${b.cards.map(studyCardHtml).join("")}</div>`;
+  else if (b.role === "assistant") el.innerHTML = b.done ? renderMarkdown(b.ruby ?? b.text) : esc(b.text);
+  else el.textContent = b.text;
+  if (stick) window.scrollTo({ top: document.body.scrollHeight });
+}
+function studyRender(full) {
+  const s = st.session;
+  const active = Boolean(s && s.state !== "closed");
+  if (full) { $("#st-msgs").innerHTML = ""; st.nodes.clear(); if (active) st.messages.forEach(studyBubble); }
+  $("#st-intro").hidden = active && st.messages.some((m) => m.role === "user");
+  $("#st-new").hidden = !active;
+  $("#st-model").hidden = !s?.model;
+  $("#st-model").textContent = s?.model ? prettyModel(s.model) : "";
+  const busy = active && (s.state === "busy" || s.state === "starting");
+  $("#st-typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ?? "思考中…")}` : "";
+  $("#st-send").disabled = busy;
+  $("#st-notice").innerHTML = active && s.error
+    ? `<div class="notice err">${esc(s.error)}${/log ?in/i.test(s.error) ? "<br>请在普通终端里运行 <code>claude</code>，用 <code>/login</code> 登录订阅账号后再试。" : ""}</div>` : "";
+}
+
+async function studyAsk(text) {
+  text = text.trim();
+  if (!text) return false;
+  const s = st.session;
+  try {
+    if (!s || s.state === "closed" || s.state === "error") await api("/api/agent/start", { kind: "study", question: text, force: true });
+    else await api("/api/agent/send", { text, ch: "study" });
+    return true;
+  } catch (e) { toast("发送失败：" + e.message); return false; }
+}
+const stInput = $("#st-input");
+const stAutosize = () => { stInput.style.height = "auto"; stInput.style.height = stInput.scrollHeight + 2 + "px"; };
+stInput.addEventListener("input", stAutosize);
+stInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("#st-composer").requestSubmit(); }
+});
+let stLang = store.get("studyLang", "ja-JP");
+const showStLang = () => { $("#st-lang").textContent = stLang === "ja-JP" ? "日" : "中"; };
+showStLang();
+$("#st-lang").onclick = () => { stLang = stLang === "ja-JP" ? "zh-CN" : "ja-JP"; store.set("studyLang", stLang); showStLang(); };
+const stopStudyMic = micButton($("#st-mic"), stInput, stAutosize, () => stLang);
+$("#st-composer").onsubmit = async (e) => {
+  e.preventDefault();
+  stopStudyMic();
+  if ($("#st-send").disabled) return;
+  if (await studyAsk(stInput.value)) { stInput.value = ""; stAutosize(); }
+};
+$("#st-examples").onclick = (e) => {
+  const q = e.target.closest(".ex-q");
+  if (q) { stInput.value = q.textContent; stAutosize(); $("#st-composer").requestSubmit(); }
+};
+$("#st-new").onclick = async () => {
+  if (st.session?.state === "busy" && !confirm("AI 还在回答，确定开始新对话吗？")) return;
+  await api("/api/agent/close", { ch: "study" }).catch(() => {});
+  st.session = null;
+  st.messages = [];
+  studyRender(true);
+};
+$("#st-cards").onclick = () => {
+  for (const k of FILTER_KEYS) cf[k] = "";
+  cf.source = "study";
+  store.set("cardFilters", cf);
+  location.hash = "#cards";
+};
+$("#st-msgs").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-del]");
+  if (!b) return;
+  b.disabled = true;
+  try { await api("/api/cards/delete", { id: b.dataset.del }); toast("已从卡片库删除"); refreshStats(); }
+  catch (err) { b.disabled = false; toast("删除失败：" + err.message); }
+});
 
 // ---------- routing & keyboard ----------
-const VIEWS = ["interview", "review", "cards", "reviews"];
+const VIEWS = ["interview", "review", "study", "cards", "reviews"];
 async function route() {
   const [tab, ...rest] = (location.hash.slice(1) || (iv.session && iv.session.state !== "closed" ? "interview" : "review")).split("/");
   const view = VIEWS.includes(tab) ? tab : "review";
@@ -1477,6 +1748,7 @@ async function route() {
   document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   try {
     if (view === "interview") { connectEvents(); renderChat(true); }
+    else if (view === "study") { studyConnect(); studyRender(true); }
     else if (view === "review") { if (rv.view === "setup") await renderSetup(); }
     else if (view === "cards") { facets = null; await renderCards(); }
     else await renderReviews(rest.length ? decodeURIComponent(rest.join("/")) : null);

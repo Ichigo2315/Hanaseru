@@ -14,18 +14,20 @@
 //   GET  /api/interviews/<id>/review            { markdown } of review.md
 //   GET  /api/companies                         targets file + researched companies
 //   GET  /api/session                           running interview clock (data/active-session.json)
-//   GET  /api/agent                             current interview/research session + messages
-//   GET  /api/agent/events                      SSE: snapshot, bubble, delta, meta
-//   POST /api/agent/start { kind: interview|prep, company, minutes, mode }
-//   POST /api/agent/send  { text }
-//   POST /api/agent/close
+//   Agent sessions run on two channels side by side: ch=main (interview / company research) and ch=study (free study).
+//   GET  /api/agent?ch=main|study               current session of that channel + messages
+//   GET  /api/agent/events?ch=main|study        SSE: snapshot, bubble, delta, meta
+//   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, question }
+//   POST /api/agent/send  { text, ch }
+//   POST /api/agent/close { ch }
+//   POST /api/cards/delete { id }               remove a card from the library
 //   GET  /api/settings · POST /api/settings · GET /api/models
 //   POST /api/shutdown
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { AgentSession, listCompanies, supportedModels } from "./lib/agent.mjs";
-import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
+import { RATINGS, gradeCard, isDue, isNew, isStudy, loadCards, matches, previewGrades, removeCard, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
 import { PHASES, activeSession } from "./lib/clock.mjs";
 import { loadSettings, saveSettings } from "./lib/settings.mjs";
 import { INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
@@ -148,7 +150,7 @@ async function route(req, url) {
       const s = activeSession();
       return s ? { active: true, id: s.id, company: s.company, minutes: s.minutes, mode: s.mode, startedAt: s.startedAt, phases: PHASES } : { active: false };
     }
-    if (p === "/api/agent") return agent ? { session: agent.summary(), messages: agent.messages } : { session: null, messages: [] };
+    if (p === "/api/agent") return snapshot(channelOf(q.get("ch")));
     if (p === "/api/settings") return { ...loadSettings(), defaultMinutes: loadConfig().interview?.defaultMinutes ?? 45, defaultMode: loadConfig().interview?.mode ?? "assist" };
     if (p === "/api/models") return { models: await supportedModels() };
   }
@@ -160,15 +162,23 @@ async function route(req, url) {
     if (p === "/api/undo") return undo();
     if (p === "/api/agent/start") return startAgent(await readBody(req));
     if (p === "/api/agent/send") {
-      const { text } = await readBody(req);
+      const { text, ch } = await readBody(req);
+      const agent = sessions[channelOf(ch)];
       if (!agent) throw Object.assign(new Error("没有进行中的会话"), { status: 409 });
       if (!String(text ?? "").trim()) throw Object.assign(new Error("内容为空"), { status: 400 });
       agent.send(String(text).slice(0, 4000));
       return agent.summary();
     }
     if (p === "/api/agent/close") {
-      agent?.close();
+      sessions[channelOf((await readBody(req)).ch)]?.close();
       return { ok: true };
+    }
+    if (p === "/api/cards/delete") {
+      const { id } = await readBody(req);
+      const card = removeCard(String(id ?? ""));
+      if (!card) throw Object.assign(new Error(`unknown card: ${id}`), { status: 404 });
+      for (const s of Object.values(sessions)) s?.markDeleted(card.id);
+      return { ok: true, id: card.id };
     }
     if (p === "/api/settings") return saveSettings(await readBody(req));
     if (p === "/api/shutdown") {
@@ -179,38 +189,47 @@ async function route(req, url) {
   throw Object.assign(new Error("not found"), { status: 404 });
 }
 
-// ---------- interview / research sessions ----------
-let agent = null;
+// ---------- agent sessions (interview / research on "main", free study on "study") ----------
+const sessions = { main: null, study: null };
+const channelOf = (ch) => (ch === "study" ? "study" : "main");
+const snapshot = (ch) => (sessions[ch] ? { session: sessions[ch].summary(), messages: sessions[ch].messages } : { session: null, messages: [] });
 const sseClients = new Set(); // attach() of each open event stream
 
-function startAgent({ kind, company, minutes, mode, force }) {
+function startAgent({ kind, company, minutes, mode, question, force }) {
+  if (!["interview", "prep", "study"].includes(kind)) throw Object.assign(new Error("kind must be interview|prep|study"), { status: 400 });
+  const ch = kind === "study" ? "study" : "main";
   company = String(company ?? "").replace(/\s+/g, " ").trim();
-  if (!["interview", "prep"].includes(kind)) throw Object.assign(new Error("kind must be interview|prep"), { status: 400 });
-  if (!company || company.length > 80) throw Object.assign(new Error("请填写公司"), { status: 400 });
-  if (agent && agent.state === "busy" && !force) throw Object.assign(new Error("还有一个会话正在进行"), { status: 409 });
-  agent?.close();
+  if (kind !== "study" && (!company || company.length > 80)) throw Object.assign(new Error("请填写公司"), { status: 400 });
+  const prev = sessions[ch];
+  if (prev && prev.state === "busy" && !force) throw Object.assign(new Error("还有一个会话正在进行"), { status: 409 });
+  prev?.close();
   if (kind === "interview") {
     minutes = Math.min(60, Math.max(30, Math.round(Number(minutes) || 45)));
     mode = mode === "strict" ? "strict" : "assist";
   }
-  const session = (agent = new AgentSession({ kind, company, minutes, mode }));
-  const first = kind === "interview" ? `/interview ${company} ${minutes} ${mode}` : `/prep ${company}`;
-  session.messages.push({ id: "start", role: "system", text: kind === "interview" ? `模拟面试：${company} · ${minutes} 分钟 · ${mode}` : `调研：${company}`, done: true });
+  const session = (sessions[ch] = new AgentSession({ kind, company, minutes, mode }));
+  question = String(question ?? "").trim().slice(0, 4000);
+  const first = { interview: `/interview ${company} ${minutes} ${mode}`, prep: `/prep ${company}`, study: `/study ${question}`.trim() }[kind];
+  const label = { interview: `模拟面试：${company} · ${minutes} 分钟 · ${mode}`, prep: `调研：${company}`, study: "自由会话" }[kind];
+  session.messages.push({ id: "start", role: "system", text: label, done: true });
+  // The first question rides along with /study; show it as the user's own message.
+  if (kind === "study" && question) session.messages.push({ id: "q0", role: "user", text: question, done: true });
   session.start(first).catch((e) => session.meta({ state: "error", error: e.message }));
   for (const attach of sseClients) attach();
   return session.summary();
 }
 
-function events(req, res) {
+function events(req, res, ch) {
   res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive" });
   const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   let current = null;
   const listener = (type, data) => send(type, data);
   const attach = () => {
+    const agent = sessions[ch];
     if (current === agent) return;
     current?.listeners.delete(listener);
     current = agent;
-    send("snapshot", agent ? { session: agent.summary(), messages: agent.messages } : { session: null, messages: [] });
+    send("snapshot", snapshot(ch));
     agent?.listeners.add(listener);
   };
   attach();
@@ -221,7 +240,7 @@ function events(req, res) {
 }
 
 function shutdown() {
-  agent?.close();
+  for (const s of Object.values(sessions)) s?.close();
   console.log("Hanaseru: shutting down");
   server.close();
   setTimeout(() => process.exit(0), 300);
@@ -242,7 +261,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return sendFile(res, INDEX, "text/html; charset=utf-8");
   if (req.method === "GET" && url.pathname === "/favicon.ico") return sendFile(res, ICON, "image/x-icon");
-  if (req.method === "GET" && url.pathname === "/api/agent/events") return events(req, res);
+  if (req.method === "GET" && url.pathname === "/api/agent/events") return events(req, res, channelOf(url.searchParams.get("ch")));
   try {
     const body = await route(req, url);
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));

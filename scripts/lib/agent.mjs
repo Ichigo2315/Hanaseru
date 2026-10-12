@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { loadCards } from "./cards.mjs";
 import { activeSession } from "./clock.mjs";
 import { toRuby } from "./furigana.mjs";
 import { loadSettings } from "./settings.mjs";
@@ -67,6 +68,7 @@ function toolStatus(name, input = {}) {
     if (cmd.includes("session.mjs end")) return "面试结束，开始复盘…";
     if (/cards\.mjs|build-review/.test(cmd)) return "生成复盘中…";
     if (cmd.includes("furigana")) return "查读音…";
+    if (cmd.includes("study-card")) return "生成卡片…";
     return "运行脚本…";
   }
   if (name === "Write" || name === "Edit") return file.includes("companies") ? "整理调研结果…" : file.includes("interviews") ? "生成复盘中…" : "写入文件…";
@@ -118,11 +120,11 @@ const fastCapable = (model, models) => {
 export class AgentSession {
   constructor({ kind, company, minutes, mode }) {
     this.id = crypto.randomUUID();
-    this.kind = kind; // "interview" | "prep"
+    this.kind = kind; // "interview" | "prep" | "study"
     this.company = company;
     this.minutes = minutes;
     this.mode = mode;
-    this.role = kind === "prep" ? "prep" : "interviewer";
+    this.role = { prep: "prep", study: "study" }[kind] ?? "interviewer";
     this.state = "starting"; // starting | busy | idle | closed | error
     this.status = "启动中…";
     this.messages = [];
@@ -136,6 +138,7 @@ export class AgentSession {
     this.pending = [];
     this.wake = null;
     this.current = null; // bubble receiving streamed text
+    this.pendingCards = []; // cards written this turn, shown when the turn ends
   }
 
   summary() {
@@ -288,9 +291,12 @@ export class AgentSession {
             }
           }
           if (m.error) this.meta({ error: m.error });
+        } else if (m.type === "user") {
+          this.announceCards(m.message?.content);
         } else if (m.type === "result") {
           this.readFast(m);
           for (const b of this.messages) if (b.role === "assistant" && !b.done) this.finalize(b);
+          this.flushCards();
           const s = activeSession();
           if (s?.id) this.interviewId = s.id;
           const reviewReady = Boolean(this.interviewId && fs.existsSync(path.join(INTERVIEWS, this.interviewId, "review.md")));
@@ -304,6 +310,34 @@ export class AgentSession {
     } catch (e) {
       const detail = this.stderr.join("").trim().split("\n").slice(-3).join(" ");
       this.meta({ state: "error", status: null, error: `${e.message}${detail ? ` (${detail})` : ""}` });
+    }
+  }
+
+  // study-card.mjs ends with "HANASERU_CARDS [ids]"; show those cards in the chat once the turn is over,
+  // so they come after the explanation even when the AI wrote the cards before its text.
+  announceCards(content) {
+    for (const block of Array.isArray(content) ? content : []) {
+      if (block.type !== "tool_result") continue;
+      const text = typeof block.content === "string" ? block.content : (block.content ?? []).map((c) => c.text ?? "").join("\n");
+      const ids = JSON.parse(text.match(/HANASERU_CARDS (\[.*\])/)?.[1] ?? "[]");
+      if (!ids.length) continue;
+      const cards = loadCards().filter((c) => ids.includes(c.id));
+      this.pendingCards.push(...cards);
+    }
+  }
+  flushCards() {
+    if (!this.pendingCards.length) return;
+    const msg = { id: crypto.randomUUID(), role: "cards", cards: this.pendingCards, done: true };
+    this.pendingCards = [];
+    this.messages.push(msg);
+    this.emit("bubble", msg);
+  }
+
+  /** A card shown in this chat was deleted from the library. */
+  markDeleted(id) {
+    for (const m of this.messages) {
+      const card = m.role === "cards" && m.cards.find((c) => c.id === id);
+      if (card) { card.deleted = true; this.emit("bubble", m); }
     }
   }
 

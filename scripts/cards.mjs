@@ -7,12 +7,10 @@
 //   node scripts/cards.mjs stats
 //   node scripts/cards.mjs render --source <source>                     # markdown with <ruby>
 //   node scripts/cards.mjs export-anki [out.tsv]
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { createEmptyCard } from "ts-fsrs";
-import { RATINGS, State, gradeCard, isStudy, loadCards as load, matches, saveCards as save, selectDue, statsBySource } from "./lib/cards.mjs";
-import { rubyToPlain, stripOverrides, toReading, toRuby } from "./lib/furigana.mjs";
+import { RATINGS, State, gradeCard, isStudy, loadCards as load, matches, saveCards as save, selectDue, statsBySource, upsertCards } from "./lib/cards.mjs";
+import { rubyToPlain } from "./lib/furigana.mjs";
 import { DATA, readJson } from "./lib/store.mjs";
 
 function parseArgs(argv) {
@@ -25,34 +23,16 @@ function parseArgs(argv) {
   return { pos, opt };
 }
 
-async function prepare(item, source) {
-  const jp = item.jp.trim();
-  const card = { ...item, jp, source: item.source ?? source ?? "manual" };
-  card.id ??= "c-" + crypto.createHash("sha1").update(`${card.source}|${stripOverrides(jp)}`).digest("hex").slice(0, 8);
-  card.ruby = await toRuby(jp);
-  card.reading = await toReading(jp);
-  if (card.example?.jp) card.example = { ...card.example, ruby: await toRuby(card.example.jp) };
-  return card;
-}
-
 async function add(file, source) {
   const items = readJson(file);
-  const cards = load();
-  const byId = new Map(cards.map((c) => [c.id, c]));
-  let created = 0;
-  for (const item of items) {
-    const card = await prepare(item, source);
-    const old = byId.get(card.id);
-    // Keep review history when a card is re-imported with edited content.
-    card.srs = old?.srs ?? createEmptyCard(new Date());
-    card.created = old?.created ?? new Date().toISOString();
-    if (!old) created++;
-    byId.set(card.id, card);
+  const results = await upsertCards(items, source);
+  for (const { card } of results) {
     console.log(`${card.id}  ${rubyToPlain(card.ruby)}   [${card.reading}]`);
     if (card.example?.ruby) console.log(`          例: ${rubyToPlain(card.example.ruby)}`);
   }
-  save([...byId.values()]);
-  console.log(`\n${items.length} cards processed (${created} new, ${items.length - created} updated). Total: ${byId.size}`);
+  const created = results.filter((r) => r.created).length;
+  console.log(`
+${items.length} cards processed (${created} new, ${items.length - created} updated). Total: ${load().length}`);
   console.log("Check the readings above; fix wrong ones with {漢字|よみ} in the source JSON and run add again.");
 }
 
