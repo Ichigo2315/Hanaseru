@@ -36,6 +36,7 @@
 //   POST /api/transcribe/compare?lang=ja|zh|mix  same body → { seconds, lang, gpu, current, results: [{ engine, model, text, elapsed, load } | { engine, model, error }] }
 //   POST /api/restart                           start a fresh server process on the same port, then exit
 //   POST /api/shutdown
+import "./lib/hide-windows.mjs";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
