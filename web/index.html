@@ -81,10 +81,14 @@ rp { display: none; }
 .brand { display: flex; align-items: baseline; gap: 8px; margin-right: auto; text-decoration: none; color: inherit; }
 .brand b { font: 600 20px/1 var(--font-ja-serif); letter-spacing: 0.04em; }
 .brand span { color: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
-.tabs { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: 10px; }
+/* every control in the header shares one height so the row lines up */
+.top { --ctl-h: 36px; }
+.tabs { display: flex; gap: 2px; height: var(--ctl-h); background: var(--surface-2); padding: 3px; border-radius: 10px; }
 .tabs a {
-  padding: 5px 14px; border-radius: 8px; text-decoration: none; color: var(--muted); font-size: 14px; white-space: nowrap;
+  display: flex; align-items: center; padding: 0 14px; border-radius: 8px; text-decoration: none; color: var(--muted); font-size: 14px; white-space: nowrap;
 }
+.top .chip { height: var(--ctl-h); display: inline-flex; align-items: center; padding: 0 12px; font-size: 13px; }
+.top .icon-btn { height: var(--ctl-h); min-width: var(--ctl-h); border-radius: 10px; }
 .tabs a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 8%); font-weight: 600; }
 .tools { display: flex; gap: 6px; align-items: center; }
 .icon-btn {
@@ -198,12 +202,46 @@ label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .tally b { display: block; font-size: 24px; }
 
 /* ---------- cards ---------- */
-.filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .chip.unreviewed { background: color-mix(in srgb, var(--hard) 16%, transparent); color: var(--hard); }
-@media (max-width: 900px) and (min-width: 721px) {
-  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .filters input { grid-column: 1 / -1; }
+.filter-panel {
+  display: grid; gap: 12px; padding: 14px 16px; margin-bottom: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
+.filter-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.search-box { flex: 1 1 280px; position: relative; display: flex; align-items: center; }
+.search-box svg { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--faint); pointer-events: none; }
+.filter-panel input[type="search"] {
+  width: 100%; height: 40px; padding: 0 14px 0 38px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line);
+  transition: border-color .15s, box-shadow .15s;
+}
+.filter-panel input[type="search"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.select-wrap { position: relative; display: inline-flex; flex: 0 1 auto; }
+.select-wrap::after {
+  content: ""; position: absolute; right: 15px; top: 50%; width: 6px; height: 6px; margin-top: -5px; pointer-events: none;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); color: var(--faint);
+}
+.select-wrap select {
+  appearance: none; -webkit-appearance: none; height: 40px; padding: 0 36px 0 16px; border-radius: 999px; cursor: pointer;
+  background: var(--bg); border: 1px solid var(--line); max-width: 220px; transition: border-color .15s, background .15s;
+}
+.select-wrap select:hover { border-color: var(--faint); }
+.select-wrap select.active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); font-weight: 600; }
+.select-wrap:has(select.active)::after { color: var(--accent); }
+.chip-row { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 0 2px; }
+.chip-row::-webkit-scrollbar { display: none; }
+.row-label { flex: none; width: 34px; font-size: 12px; color: var(--faint); letter-spacing: .06em; }
+.fchip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; cursor: pointer;
+  border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 13px;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.fchip:hover { color: var(--ink); border-color: var(--faint); }
+.fchip .n { font-size: 11.5px; opacity: .65; font-variant-numeric: tabular-nums; }
+.fchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.fchip.typed::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--type); }
+.fchip.typed[aria-pressed="true"] { background: var(--type); border-color: var(--type); color: var(--surface); }
+.fchip.typed[aria-pressed="true"]::before { background: currentColor; }
+.result-count { display: flex; align-items: center; gap: 10px; }
 .list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 2px; }
 .list-bar .result-count { margin: 0; }
 .seg button svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
@@ -412,7 +450,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   .top-inner { padding: 8px 12px; gap: 8px; }
   .brand span { display: none; }
   .tabs { order: 3; width: 100%; }
-  .tabs a { flex: 1; text-align: center; }
+  .tabs a { flex: 1; justify-content: center; }
   main { padding: 14px 12px 140px; }
   .setup { padding: 18px; }
   .setup-fields { grid-template-columns: 1fr 1fr; }
@@ -427,8 +465,11 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   .grade { box-shadow: none; padding: 8px 2px; }
   .grade kbd, .keys { display: none; }
   .flip-row .btn { width: 100%; }
-  .filters { grid-template-columns: 1fr 1fr; }
-  .filters input, .filters select:last-child { grid-column: 1 / -1; }
+  .filter-panel { padding: 12px; gap: 10px; }
+  .search-box { flex-basis: 100%; }
+  .select-wrap { flex: 1 1 0; }
+  .select-wrap select { width: 100%; max-width: none; }
+  .row-label { display: none; }
   .reviews { grid-template-columns: 1fr; }
   .iv-list { position: static; }
   .reviews.reading .iv-list { display: none; }
@@ -439,7 +480,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   .panel { padding: 16px; }
   .msg { max-width: 96%; }
   .role-grid { grid-template-columns: 1fr; }
-  .tabs a { padding: 5px 6px; }
+  .tabs a { padding: 0 6px; }
 }
 </style>
 </head>
@@ -521,27 +562,27 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   <section id="view-review" class="review-wrap" hidden></section>
 
   <section id="view-cards" hidden>
-    <div class="filters">
-      <input type="search" id="f-q" placeholder="搜索日语、读音、中文、例句…" aria-label="搜索">
-      <select id="f-source" aria-label="来源"></select>
-      <select id="f-type" aria-label="类型"></select>
-      <select id="f-tag" aria-label="标签"></select>
-      <select id="f-state" aria-label="状态">
-        <option value="">全部状态</option>
-        <option value="due">到期</option>
-        <option value="new">新卡</option>
-        <option value="learning">学习中</option>
-        <option value="review">已掌握</option>
-        <option value="browse">仅浏览</option>
-      </select>
-      <select id="f-reviewed" aria-label="校对">
-        <option value="">全部（校对）</option>
-        <option value="yes">已校对</option>
-        <option value="no">未校对</option>
-      </select>
+    <div class="filter-panel" id="filter-panel">
+      <div class="filter-top">
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="f-q" placeholder="搜索日语、读音、中文、例句…" aria-label="搜索">
+        </label>
+        <span class="select-wrap"><select id="f-tag" aria-label="标签"></select></span>
+        <span class="select-wrap"><select id="f-state" aria-label="状态">
+          <option value="">全部状态</option>
+          <option value="due">到期</option>
+          <option value="new">新卡</option>
+          <option value="learning">学习中</option>
+          <option value="review">已掌握</option>
+          <option value="browse">仅浏览</option>
+        </select></span>
+      </div>
+      <div class="chip-row" id="f-source" role="group" aria-label="来源"></div>
+      <div class="chip-row" id="f-type" role="group" aria-label="类型"></div>
     </div>
     <div class="list-bar">
-      <div class="result-count" id="card-count"></div>
+      <div class="result-count"><span id="card-count"></span><button type="button" class="link-btn" id="f-reset" hidden>清除筛选</button></div>
       <div class="seg" id="seg-view" role="group" aria-label="布局">
         <button type="button" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>列表</button>
         <button type="button" data-v="grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>宫格</button>
@@ -603,8 +644,12 @@ const safeHtml = (s) => esc(s).replace(ALLOWED, "<$1$2>").replace(/&lt;span lang
 const plainJp = (s) => String(s ?? "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").replace(/[〜～]/g, "");
 
 const TYPE_NAMES = { expression: "表达", vocab: "词汇", grammar: "文法", keigo: "敬语", card: "卡片" };
-const TAG_NAMES = { interview: "面试", shukatsu: "就活", engineering: "工程", survival: "救场", cushion: "缓冲语", keigo: "敬语", workplace: "职场" };
-const DECK_NAMES = { "deck:business-ja": "商务日语", "deck:grammar-hanabira": "文法（hanabira）" };
+const TAG_NAMES = {
+  interview: "面试", shukatsu: "就活", engineering: "工程", survival: "救场", cushion: "缓冲语", keigo: "敬语", workplace: "职场",
+  "self-intro": "自我介绍", strength: "优缺点", gakuchika: "ガクチカ", failure: "失败经历", teamwork: "团队合作", motivation: "志望动机",
+  japan: "在日本工作", career: "职业规划", tech: "技术说明", "reverse-q": "逆质问", closing: "结尾",
+};
+const DECK_NAMES = { "deck:business-ja": "商务日语", "deck:expressions-ja": "面试例句", "deck:vocab-ja": "高频词汇", "deck:grammar-hanabira": "文法（hanabira）" };
 const STATE_NAMES = ["新卡", "学习中", "已掌握", "重学"];
 const RATING_NAMES = { again: "重来", hard: "困难", good: "良好", easy: "简单" };
 const RATING_KEYS = ["again", "hard", "good", "easy"];
@@ -905,20 +950,44 @@ async function renderDone() {
 }
 
 // ---------- cards browser ----------
-const cf = { q: "", source: "", type: "", tag: "", state: "", reviewed: "", ...store.get("cardFilters", {}) };
+const FILTER_KEYS = ["q", "source", "type", "tag", "state"];
+const cf = Object.fromEntries(FILTER_KEYS.map((k) => [k, ""]));
+Object.assign(cf, Object.fromEntries(Object.entries(store.get("cardFilters", {})).filter(([k]) => FILTER_KEYS.includes(k))));
 let cardsTimer;
 function fillCardFilters() {
   const opts = (all, list, name, cur) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(name(v))}（${n}）</option>`).join("");
   const interviews = facets.sources.filter(([s]) => s.startsWith("interview:"));
-  const srcList = [...(interviews.length ? [["interview", interviews.reduce((a, [, n]) => a + n, 0)]] : []), ...facets.sources.filter(([s]) => s.startsWith("deck:")), ...interviews];
-  $("#f-source").innerHTML = opts("全部来源", srcList, (s) => (s === "interview" ? "全部面试" : sourceName(s)), cf.source);
-  $("#f-type").innerHTML = opts("全部类型", facets.types, typeName, cf.type);
+  const srcList = [...facets.sources.filter(([s]) => s.startsWith("deck:")), ...(interviews.length ? [["interview", interviews.reduce((a, [, n]) => a + n, 0)]] : []), ...interviews];
+  // A saved filter can point at a deck, type or tag that no longer exists; drop it instead of showing an empty list.
+  if (!srcList.some(([v]) => v === cf.source)) cf.source = "";
+  if (!facets.types.some(([v]) => v === cf.type)) cf.type = "";
+  if (!facets.tags.some(([v]) => v === cf.tag)) cf.tag = "";
+  const total = facets.types.reduce((a, [, n]) => a + n, 0);
+  const chip = (k, v, label, n, style = "") =>
+    `<button type="button" class="fchip${style ? " typed" : ""}" data-k="${k}" data-v="${esc(v)}"${style ? ` style="${style}"` : ""}>${esc(label)}<span class="n">${n}</span></button>`;
+  $("#f-source").innerHTML = '<span class="row-label">来源</span>' + chip("source", "", "全部", total) +
+    srcList.map(([v, n]) => chip("source", v, v === "interview" ? "全部面试" : sourceName(v), n)).join("");
+  $("#f-type").innerHTML = '<span class="row-label">类型</span>' + chip("type", "", "全部", total) +
+    facets.types.map(([v, n]) => chip("type", v, typeName(v), n, typeVar({ type: v }))).join("");
   $("#f-tag").innerHTML = opts("全部标签", facets.tags, tagName, cf.tag);
-  // A saved filter can point at a deck or tag that no longer exists; fall back to what the selects actually show.
-  for (const k of ["source", "type", "tag"]) cf[k] = $(`#f-${k}`).value;
   $("#f-state").value = cf.state;
-  $("#f-reviewed").value = cf.reviewed;
   $("#f-q").value = cf.q;
+  syncFilterUi();
+}
+function syncFilterUi() {
+  for (const b of document.querySelectorAll("#filter-panel .fchip")) b.setAttribute("aria-pressed", String(cf[b.dataset.k] === b.dataset.v));
+  // On narrow screens a chip row scrolls sideways; keep the selected chip visible.
+  for (const row of document.querySelectorAll("#filter-panel .chip-row")) {
+    const on = row.querySelector('.fchip[aria-pressed="true"]');
+    if (on && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - 24;
+  }
+  for (const k of ["tag", "state"]) $("#f-" + k).classList.toggle("active", Boolean(cf[k]));
+  $("#f-reset").hidden = !FILTER_KEYS.some((k) => cf[k]);
+}
+function setFilter(k, v) {
+  cf[k] = v;
+  syncFilterUi();
+  if (k === "q") { clearTimeout(cardsTimer); cardsTimer = setTimeout(loadCards, 180); } else loadCards();
 }
 async function renderCards() {
   if (!facets) await loadFacets();
@@ -935,7 +1004,6 @@ async function loadCards() {
   if (req !== cardsReq) return; // a newer filter change is already in flight
   const st = (c) => (isStudy(c) ? c.srs.state : -1);
   if (cf.state) cards = cards.filter((c) => (cf.state === "browse" ? !isStudy(c) : cf.state === "due" ? isDue(c) : cf.state === "new" ? st(c) === 0 : cf.state === "review" ? st(c) === 2 : st(c) === 1 || st(c) === 3));
-  if (cf.reviewed) cards = cards.filter((c) => (cf.reviewed === "no" ? c.reviewed === false : c.reviewed !== false));
   shownCards = cards;
   renderCardResults();
 }
@@ -1024,8 +1092,17 @@ $("#card-dialog").addEventListener("keydown", (e) => {
 });
 // Click on the backdrop (outside the dialog box) closes it.
 $("#card-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-$("#f-q").oninput = (e) => { cf.q = e.target.value; clearTimeout(cardsTimer); cardsTimer = setTimeout(loadCards, 180); };
-for (const k of ["source", "type", "tag", "state", "reviewed"]) $("#f-" + k).onchange = (e) => { cf[k] = e.target.value; loadCards(); };
+$("#f-q").oninput = (e) => setFilter("q", e.target.value);
+for (const k of ["tag", "state"]) $("#f-" + k).onchange = (e) => setFilter(k, e.target.value);
+$("#filter-panel").addEventListener("click", (e) => {
+  const b = e.target.closest(".fchip");
+  if (b) setFilter(b.dataset.k, b.dataset.v);
+});
+$("#f-reset").onclick = () => {
+  for (const k of FILTER_KEYS) cf[k] = "";
+  fillCardFilters();
+  loadCards();
+};
 
 // ---------- interview reviews ----------
 async function renderReviews(id) {

@@ -19,8 +19,14 @@ async function kuroshiro() {
 
 const rubyTag = (base, rt) => `<ruby>${base}<rp>(</rp><rt>${rt}</rt><rp>)</rp></ruby>`;
 
-// Systematic analyzer mistakes, fixed before analysis: "3月" is read as 3 + つき.
-const AUTO_OVERRIDES = [[/([0-9０-９]+)月/g, "$1{月|がつ}"]];
+// Systematic analyzer mistakes, fixed before analysis. Skips text already inside a {漢字|よみ} override.
+//   "3月" → 3 + つき, "日本" → にっぽん (にほん is the everyday reading), "一点"/"一週間" read digit by digit.
+const AUTO_OVERRIDES = [
+  [/([0-9０-９]+)月/g, "$1{月|がつ}"],
+  [/(?<!\{)日本(?![語|])/g, "{日本|にほん}"],
+  [/(?<!\{)一点(?!\|)/g, "{一点|いってん}"],
+  [/(?<!\{)一週間(?!\|)/g, "{一週間|いっしゅうかん}"],
+];
 
 // Split text into [{text, override?}] segments.
 function segments(raw) {

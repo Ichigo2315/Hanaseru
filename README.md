@@ -20,7 +20,7 @@
    ```bash
    npm install
    cp hanaseru.config.example.json hanaseru.config.json   # 填入你的 CV、ES、目标公司文件路径
-   npm run import-decks                                    # 导入内置卡组：商务日语 80 张 + 文法 73 张（来自 hanabira.org）
+   npm run import-decks                                    # 导入内置卡组：商务日语 80 + 面试例句 63 + 高频词汇 60 + 文法 73（共 276 张）
    ```
 
 ## 启动
@@ -91,7 +91,7 @@ AI 在面试中只能读文件、联网搜索、运行 `node scripts/*.mjs`、�
 Codex：直接说「面试 SEGA 45分钟」「练卡片」即可，`AGENTS.md` 会把它指向同样的工作流。
 
 ## 卡片
-- 内置卡组：`decks/business-ja.json`（商务日语、面试表达、敬语）、`decks/grammar-hanabira.json`（从 [hanabira.org](https://hanabira.org) 的 N1/N2 文法中挑选面试、商务常用句型，补充中文并改写例句；标「未校对」的卡片还没有人工校对过。来源与修改说明见 [decks/ATTRIBUTION.md](decks/ATTRIBUTION.md)）
+- 内置卡组：`decks/business-ja.json`（商务日语、面试表达、敬语）、`decks/expressions-ja.json`（面试例句：按场景整理、可以直接说出口的整句）、`decks/vocab-ja.json`（面试和工程师工作的高频词汇）、`decks/grammar-hanabira.json`（从 [hanabira.org](https://hanabira.org) 的 N1/N2 文法中挑选面试、商务常用句型，补充中文并改写例句；已全部校对。来源与修改说明见 [decks/ATTRIBUTION.md](decks/ATTRIBUTION.md)）
 - 调度算法：[FSRS](https://github.com/open-spaced-repetition/ts-fsrs)
 - 注音：kuromoji（脚本自动生成，不由 AI 手写）；读错时在 JSON 里写 `{漢字|よみ}` 覆盖
 - 导出到 Anki：`npm run export-anki` → `data/hanaseru-anki.tsv`

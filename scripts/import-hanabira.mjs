@@ -74,7 +74,7 @@ function toCards() {
     const note = [c.note, c.reviewed ? "" : "（未校对）"].filter(Boolean).join(" ");
     return [{
       id: c.id,
-      type: "grammar",
+      type: c.type ?? "grammar",
       tags: [...(c.tags ?? []), c.level, ...(c.reviewed ? [] : [UNREVIEWED_TAG])],
       jp: c.jp,
       meaning: c.meaning,

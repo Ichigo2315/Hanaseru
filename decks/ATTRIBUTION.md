@@ -2,7 +2,7 @@
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
-| `business-ja.json` | Hanaseru 自编 | MIT（随仓库） |
+| `business-ja.json`、`expressions-ja.json`、`vocab-ja.json` | Hanaseru 自编 | MIT（随仓库） |
 | `hanabira/N1.json`、`hanabira/N2.json` | [hanabira.org-japanese-content](https://github.com/tristcoil/hanabira.org-japanese-content) `grammar_json/`，原样复制，具体 commit 见 `hanabira/SOURCE.json` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `grammar-hanabira.json` | 基于上面的 hanabira 数据改编 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 

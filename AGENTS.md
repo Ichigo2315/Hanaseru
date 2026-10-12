@@ -22,7 +22,7 @@ AI 编程助手（Claude Code / Codex）本身就是面试官，脚本负责注�
 ```
 workflows/            各工作流的步骤（给 AI 看的说明书）
 knowledge/            通用面试题库
-decks/                内置卡组（商务日语；文法改编自 hanabira.org，CC BY 4.0，见 decks/ATTRIBUTION.md），用 `npm run import-decks` 导入
+decks/                内置卡组（商务日语、面试例句、高频词汇；文法改编自 hanabira.org，CC BY 4.0，见 decks/ATTRIBUTION.md），用 `npm run import-decks` 导入
 scripts/
   session.mjs         面试计时、记录（start/status/log/end/hook）
   cards.mjs           卡片：add/import/due/grade/stats/render/export-anki（FSRS 调度）
