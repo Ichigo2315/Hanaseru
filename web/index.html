@@ -266,6 +266,72 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
   padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 50; box-shadow: var(--shadow);
 }
 
+/* ---------- interview ---------- */
+.iv-wrap { max-width: 820px; margin: 0 auto; }
+.iv-forms { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; display: grid; gap: 16px; }
+.panel h2 { margin: 0; font-size: 17px; }
+.panel p { margin: 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel input[type="text"], .panel select { width: 100%; }
+input[type="text"] { border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 7px 10px; min-width: 0; }
+.model-line { font-size: 13px; color: var(--muted); }
+.notice { border-radius: 10px; padding: 10px 14px; font-size: 14px; background: var(--surface-2); }
+.notice.err { background: color-mix(in srgb, var(--again) 14%, var(--surface)); color: var(--again); }
+.notice.ok { background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.notice a { color: inherit; font-weight: 600; }
+
+.chat-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.chat-head h2 { font-size: 16px; margin: 0 auto 0 0; }
+.chip.fast-on { background: color-mix(in srgb, var(--hard) 18%, transparent); color: var(--hard); font-weight: 600; }
+.timer { display: grid; gap: 4px; margin-bottom: 12px; font-size: 12.5px; color: var(--muted); }
+.timer .bar i { background: var(--good); }
+.timer.late .bar i { background: var(--again); }
+.timer-line { display: flex; justify-content: space-between; gap: 8px; }
+.msgs { display: grid; gap: 12px; padding-bottom: 8px; }
+.msg { max-width: 88%; border-radius: 14px; padding: 10px 14px; line-height: 1.9; overflow-wrap: anywhere; }
+.msg.assistant { background: var(--surface); border: 1px solid var(--line); justify-self: start; border-top-left-radius: 4px; }
+.msg.user { background: var(--accent-soft); justify-self: end; border-top-right-radius: 4px; white-space: pre-wrap; }
+.msg.system { justify-self: center; background: none; color: var(--faint); font-size: 12.5px; padding: 2px; }
+.msg.streaming { white-space: pre-wrap; }
+.msg p { margin: 4px 0; }
+.msg ul, .msg ol { margin: 4px 0; padding-left: 1.3em; }
+.msg .table-wrap { overflow-x: auto; }
+.msg table { border-collapse: collapse; font-size: 13.5px; }
+.msg th, .msg td { border: 1px solid var(--line); padding: 4px 8px; }
+.msg .speak { float: right; margin: -2px -4px 4px 8px; }
+.typing { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.dots i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin-right: 3px; animation: blink 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+.composer {
+  position: sticky; bottom: 0; padding: 10px 0 14px; background: linear-gradient(to bottom, transparent, var(--bg) 18px);
+  display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: end;
+}
+.composer textarea {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 9px 12px; resize: none; min-height: 44px; max-height: 40vh;
+  font: 16px/1.6 var(--font-ja); color: var(--ink); width: 100%;
+}
+.mic { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.mic svg { width: 20px; height: 20px; }
+.mic.on { background: var(--again); border-color: var(--again); color: #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--again) 50%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } }
+.composer .btn.primary { height: 44px; }
+.composer-hint { grid-column: 1 / -1; font-size: 12px; color: var(--faint); }
+
+dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
+dialog.wide { width: min(560px, calc(100vw - 32px)); }
+.role-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; display: grid; gap: 8px; }
+.role-box h3 { margin: 0; font-size: 14px; }
+.role-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.role-grid select, .role-grid input { width: 100%; }
+.help { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.fast-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.fast-row input { margin-top: 3px; }
+.danger { color: var(--again); border-color: color-mix(in srgb, var(--again) 40%, var(--line)); }
+.dialog-foot { justify-content: space-between; }
+.overlay { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 100; text-align: center; padding: 16px; }
+
 /* ---------- small screens ---------- */
 @media (max-width: 720px) {
   body { font-size: 14.5px; }
@@ -295,6 +361,11 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
   .reviews.reading .back-link { display: inline-block; }
   .reviews:not(.reading) .doc-pane { display: none; }
   .doc { padding: 18px 16px; }
+  .iv-forms { grid-template-columns: 1fr; }
+  .panel { padding: 16px; }
+  .msg { max-width: 96%; }
+  .role-grid { grid-template-columns: 1fr; }
+  .tabs a { padding: 5px 6px; }
 }
 </style>
 </head>
@@ -303,6 +374,7 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
   <div class="top-inner">
     <a class="brand" href="#review"><b lang="ja">話せる</b><span>HANASERU</span></a>
     <nav class="tabs" aria-label="页面">
+      <a href="#interview" data-tab="interview">面试</a>
       <a href="#review" data-tab="review">复习</a>
       <a href="#cards" data-tab="cards">卡组</a>
       <a href="#reviews" data-tab="reviews">复盘</a>
@@ -318,6 +390,60 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 </header>
 
 <main>
+  <section id="view-interview" class="iv-wrap" hidden>
+    <div id="iv-setup" hidden>
+      <div class="iv-forms">
+        <form class="panel" id="form-interview">
+          <h2>模拟面试</h2>
+          <label class="field">公司<input type="text" id="iv-company" list="company-list" autocomplete="off" placeholder="例：SEGA" required></label>
+          <div class="row2">
+            <label class="field">时长<select id="iv-minutes"></select></label>
+            <label class="field">模式<select id="iv-mode">
+              <option value="assist">assist：卡住时给一行提示</option>
+              <option value="strict">strict：不提示，全部留到复盘</option>
+            </select></label>
+          </div>
+          <div class="model-line" id="iv-models"></div>
+          <div class="setup-foot"><span class="muted" style="font-size:13px">卡住时直接说中文，或在句子里打 ？</span><button class="btn primary">开始面试</button></div>
+        </form>
+        <form class="panel" id="form-prep">
+          <h2>调研公司</h2>
+          <p class="muted" style="font-size:13px">联网搜集这家公司的面试情报、求める人物像和逆质问素材，存到 <code>data/companies/</code>，面试时会用来出题。</p>
+          <label class="field">公司<input type="text" id="prep-company" list="company-list" autocomplete="off" required></label>
+          <div class="model-line" id="prep-models"></div>
+          <div class="setup-foot"><span class="muted" style="font-size:13px" id="prepped"></span><button class="btn">开始调研</button></div>
+        </form>
+      </div>
+      <datalist id="company-list"></datalist>
+    </div>
+    <div id="iv-chat" hidden>
+      <div class="chat-head">
+        <h2 id="chat-title"></h2>
+        <span class="chip" id="chat-role"></span>
+        <span class="chip" id="chat-model" title="本次实际使用的模型（以 Claude Code 返回为准）"></span>
+        <span class="chip" id="chat-fast" hidden></span>
+        <button class="icon-btn" id="btn-autoread" aria-pressed="false" title="自动朗读面试官的日语">朗读</button>
+        <button class="icon-btn danger" id="btn-interrupt" title="提前结束面试，直接复盘">中断</button>
+        <button class="icon-btn" id="btn-close" title="结束这个会话，回到开始页">结束会话</button>
+      </div>
+      <div class="timer" id="timer" hidden>
+        <div class="timer-line"><span id="timer-phase"></span><span id="timer-text"></span></div>
+        <div class="bar"><i id="timer-bar"></i></div>
+      </div>
+      <div id="chat-notice"></div>
+      <div class="msgs" id="msgs"></div>
+      <div class="typing" id="typing"></div>
+      <form class="composer" id="composer">
+        <button type="button" class="mic" id="btn-mic" title="用日语说话（浏览器语音识别）" aria-label="语音输入">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+        </button>
+        <textarea id="input" rows="1" lang="ja" placeholder="用日语回答…"></textarea>
+        <button class="btn primary" id="btn-send">发送</button>
+        <div class="composer-hint" id="composer-hint">点麦克风说日语，确认文字后发送（Enter 发送，Shift+Enter 换行）。想不起来的词直接说中文或打 ？。</div>
+      </form>
+    </div>
+  </section>
+
   <section id="view-review" class="review-wrap" hidden></section>
 
   <section id="view-cards" hidden>
@@ -349,7 +475,7 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
   </section>
 </main>
 
-<dialog id="settings">
+<dialog id="settings" class="wide">
   <h2>设置</h2>
   <div class="set-row"><span>主题</span>
     <div class="seg" id="seg-theme">
@@ -360,7 +486,13 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
   <div class="set-row"><span>翻面自动朗读</span><input type="checkbox" id="set-autospeak"></div>
   <div class="set-row"><span>朗读速度 <small id="rate-label"></small></span><input type="range" id="set-rate" min="0.6" max="1.3" step="0.05"></div>
   <div class="set-row"><span>日语语音<small id="voice-hint"></small></span><select id="set-voice" style="max-width:190px"></select></div>
-  <div class="dialog-foot"><button class="btn" id="settings-close">完成</button></div>
+  <h2 style="margin-top:18px">模型</h2>
+  <p class="help">面试和调研通过本机的 Claude Code 进行，用你自己的登录。修改后从下一场面试/调研开始生效；面试结束进入复盘时自动切换到「复盘」的设置。</p>
+  <div id="model-settings"><p class="help">加载中…</p></div>
+  <div class="dialog-foot">
+    <button class="btn danger" id="btn-shutdown" title="停止本地服务（进行中的面试会结束）">退出服务</button>
+    <button class="btn" id="settings-close">完成</button>
+  </div>
 </dialog>
 
 <script>
@@ -370,7 +502,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // Escape, then let back the few tags our own scripts generate (ruby annotations, <small>, <br>…).
 const ALLOWED = /&lt;(\/?)(ruby|rt|rp|small|br|strong|b|em|sub|sup)\s*\/?&gt;/g;
-const safeHtml = (s) => esc(s).replace(ALLOWED, "<$1$2>");
+const safeHtml = (s) => esc(s).replace(ALLOWED, "<$1$2>").replace(/&lt;span lang=&quot;ja&quot;&gt;/g, '<span lang="ja">').replace(/&lt;\/span&gt;/g, "</span>");
 const plainJp = (s) => String(s ?? "").replace(/\{([^|{}]+)\|[^{}]+\}/g, "$1").replace(/[〜～]/g, "");
 
 const TYPE_NAMES = { expression: "表达", vocab: "词汇", grammar: "文法", keigo: "敬语", card: "卡片" };
@@ -829,15 +961,275 @@ function renderList(items) {
   return html;
 }
 
+// ---------- model settings ----------
+const MODEL_OPTIONS = [["", "默认（跟随 Claude Code 设置）"], ["claude-opus-5-5", "Opus 5.5"], ["claude-sonnet-5-5", "Sonnet 5.5"], ["claude-haiku-5-5", "Haiku 5.5"]];
+const ROLE_NAMES = { interviewer: "面试官", review: "复盘", prep: "调研" };
+const ROLE_HELP = { interviewer: "每轮对话都要等它回复，建议用响应快的模型。", review: "面试结束后整理复盘、写卡片，质量更重要。", prep: "联网搜索并整理成文档。" };
+const FAST_REASONS = {
+  free: "当前账号不支持 fast mode", preference: "Claude Code 设置里关闭了 fast mode", extra_usage_disabled: "需要先在 claude.ai 开启 usage credits",
+  network_error: "fast mode 可用性检查失败（网络）", not_first_party: "只支持 Anthropic 直连", disabled_by_env: "被环境变量禁用",
+  model_not_allowed: "当前模型不支持 fast mode", sdk_opt_in_required: "本会话没有开启 fast mode", pending: "正在检查可用性", unknown: "原因不明",
+};
+let agentSettings = null;
+let models = null;
+const prettyModel = (id) => {
+  if (!id) return "默认";
+  const m = id.match(/claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?/);
+  return m ? `${m[1][0].toUpperCase() + m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : id;
+};
+const fastCapable = (model) => {
+  const row = models?.find((m) => (model ? m.resolved === model || m.value === model : m.value === "default"));
+  return row ? row.fast : /opus/.test(model);
+};
+async function loadAgentSettings() {
+  const s = await api("/api/settings");
+  agentSettings = s.agent;
+  return s;
+}
+function roleSummary(role) {
+  const r = agentSettings?.[role];
+  if (!r) return "";
+  return `${ROLE_NAMES[role]}：${r.model ? prettyModel(r.model) : "默认模型"}${r.effort ? " · effort " + r.effort : ""}${r.thinking === "disabled" ? " · 不思考" : ""}${r.fast ? " · ↯ fast" : ""}`;
+}
+async function renderModelSettings() {
+  const box = $("#model-settings");
+  try {
+    if (!agentSettings) await loadAgentSettings();
+    if (!models) models = (await api("/api/models").catch(() => ({ models: null }))).models;
+  } catch (e) { box.innerHTML = `<p class="help">${esc(e.message)}</p>`; return; }
+  const def = models?.find((m) => m.value === "default");
+  box.innerHTML = Object.keys(ROLE_NAMES).map((role) => {
+    const r = agentSettings[role];
+    const canFast = fastCapable(r.model);
+    return `<div class="role-box" data-role="${role}">
+      <h3>${ROLE_NAMES[role]} <span class="help">${ROLE_HELP[role]}</span></h3>
+      <div class="role-grid">
+        <label class="field">模型<select data-k="model">${MODEL_OPTIONS.map(([v, l]) => `<option value="${v}"${v === r.model ? " selected" : ""}>${esc(v === "" && def ? `默认（当前 ${prettyModel(def.resolved)}）` : l)}</option>`).join("")}</select></label>
+        <label class="field">effort<select data-k="effort">${["", "low", "medium", "high", "xhigh", "max"].map((v) => `<option value="${v}"${v === r.effort ? " selected" : ""}>${v || "默认"}</option>`).join("")}</select></label>
+        <label class="field">扩展思考<select data-k="thinking"><option value="">默认（自适应）</option><option value="disabled"${r.thinking === "disabled" ? " selected" : ""}>关闭</option></select></label>
+      </div>
+      <div class="help">effort：思考和回答的仔细程度，越高越慢、用量越多。扩展思考：关闭后回复更快，但复杂任务的质量可能下降。</div>
+      ${role === "prep" ? `<label class="field" style="max-width:200px">最多轮数<input type="number" data-k="maxTurns" min="1" max="200" value="${r.maxTurns ?? ""}" placeholder="不限"></label><div class="help">一次调研最多调用工具多少轮（搜索、读网页、写文件各算一轮），留空不限。</div>` : ""}
+      <label class="fast-row"><input type="checkbox" data-k="fast"${r.fast && canFast ? " checked" : ""}${canFast ? "" : " disabled"}>
+        <span>fast mode <span class="help">${canFast ? "用 Opus 但输出更快（约 2.5 倍）。订阅用户从 usage credits 扣费，费用更高。" : "只有 Opus 5.5 / 5 / 4.8 支持，先把模型改成 Opus。"}</span></span></label>
+    </div>`;
+  }).join("") + (models ? "" : '<p class="help">没能从 Claude Code 读取模型列表，fast mode 按“只有 Opus 支持”判断。</p>');
+  box.querySelectorAll("[data-k]").forEach((el) => (el.onchange = async () => {
+    const role = el.closest("[data-role]").dataset.role;
+    const k = el.dataset.k;
+    const v = el.type === "checkbox" ? el.checked : k === "maxTurns" ? (el.value ? Number(el.value) : null) : el.value;
+    const patch = { [k]: v };
+    if (k === "model" && !fastCapable(v)) patch.fast = false;
+    try {
+      agentSettings = (await api("/api/settings", { agent: { [role]: patch } })).agent;
+      renderModelSettings();
+      renderModelLines();
+    } catch (e) { toast("保存失败：" + e.message); }
+  }));
+}
+function renderModelLines() {
+  $("#iv-models").textContent = [roleSummary("interviewer"), roleSummary("review")].join("　");
+  $("#prep-models").textContent = roleSummary("prep");
+}
+$("#btn-settings").addEventListener("click", renderModelSettings);
+$("#btn-shutdown").onclick = async () => {
+  if (!confirm("退出本地服务？进行中的面试会结束。之后从开始菜单的 Hanaseru 重新打开。")) return;
+  await api("/api/shutdown", {}).catch(() => {});
+  $("#settings").close();
+  document.body.insertAdjacentHTML("beforeend", '<div class="overlay"><div><h2 lang="ja">またね</h2><p class="muted">服务已退出，可以关闭这个页面了。</p></div></div>');
+};
+
+// ---------- interview / research (Agent SDK session on the server) ----------
+const iv = { session: null, messages: [], nodes: new Map(), es: null, timer: null, clock: null, autoread: store.get("autoread", false), rec: null };
+$("#iv-minutes").innerHTML = [30, 35, 40, 45, 50, 55, 60].map((m) => `<option value="${m}">${m} 分钟</option>`).join("");
+
+async function renderInterviewSetup() {
+  const [s, companies] = await Promise.all([loadAgentSettings(), api("/api/companies").catch(() => ({ targets: [], prepped: [] }))]);
+  if (!$("#iv-minutes").dataset.init) {
+    $("#iv-minutes").value = String(s.defaultMinutes);
+    $("#iv-mode").value = s.defaultMode;
+    $("#iv-minutes").dataset.init = "1";
+  }
+  $("#company-list").innerHTML = [...companies.targets.map((t) => `<option value="${esc(t.name)}">${esc(t.role)}</option>`), ...companies.prepped.map((p) => `<option value="${esc(p)}">已调研</option>`)].join("");
+  $("#prepped").textContent = companies.prepped.length ? "已调研：" + companies.prepped.join("、") : "";
+  renderModelLines();
+}
+
+async function startAgent(body) {
+  if (iv.session && iv.session.state === "busy" && !confirm("上一个会话还在进行，确定要结束它并开始新的吗？")) return;
+  try {
+    await api("/api/agent/start", { ...body, force: true });
+    location.hash = "#interview";
+  } catch (e) { toast(e.message); }
+}
+$("#form-interview").onsubmit = (e) => { e.preventDefault(); startAgent({ kind: "interview", company: $("#iv-company").value, minutes: Number($("#iv-minutes").value), mode: $("#iv-mode").value }); };
+$("#form-prep").onsubmit = (e) => { e.preventDefault(); startAgent({ kind: "prep", company: $("#prep-company").value }); };
+
+function connectEvents() {
+  if (iv.es) return;
+  iv.es = new EventSource("/api/agent/events");
+  iv.es.addEventListener("snapshot", (e) => { const d = JSON.parse(e.data); iv.session = d.session; iv.messages = d.messages; renderChat(true); });
+  iv.es.addEventListener("meta", (e) => { iv.session = JSON.parse(e.data); renderChat(false); });
+  iv.es.addEventListener("bubble", (e) => {
+    const b = JSON.parse(e.data);
+    const i = iv.messages.findIndex((m) => m.id === b.id);
+    const wasDone = i >= 0 && iv.messages[i].done;
+    if (i >= 0) iv.messages[i] = b; else iv.messages.push(b);
+    renderBubble(b);
+    if (b.role === "assistant" && b.done && !wasDone && iv.autoread) speakJapanese(b.text);
+  });
+  iv.es.addEventListener("delta", (e) => {
+    const { id, text } = JSON.parse(e.data);
+    const b = iv.messages.find((m) => m.id === id);
+    if (!b) return;
+    b.text += text;
+    b.done = false;
+    renderBubble(b);
+  });
+  iv.es.onerror = () => { $("#typing").textContent = "与本地服务的连接中断，正在重连…"; };
+}
+
+const nearBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
+function renderBubble(b) {
+  const stick = nearBottom();
+  let el = iv.nodes.get(b.id);
+  if (!el) {
+    el = document.createElement("div");
+    iv.nodes.set(b.id, el);
+    $("#msgs").append(el);
+  }
+  if (b.role === "assistant" && !b.text.trim()) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = `msg ${b.role}${b.role === "assistant" && !b.done ? " streaming" : ""}`;
+  if (b.role === "assistant") {
+    el.innerHTML = b.done ? speakBtn(japaneseOnly(b.text), "sm") + renderMarkdown(b.ruby ?? b.text) : esc(b.text);
+  } else el.textContent = b.text;
+  if (stick) window.scrollTo({ top: document.body.scrollHeight });
+}
+
+function renderChat(full) {
+  const s = iv.session;
+  const active = s && s.state !== "closed";
+  $("#iv-setup").hidden = Boolean(active);
+  $("#iv-chat").hidden = !active;
+  if (!active) { renderInterviewSetup().catch(() => {}); stopClock(); return; }
+  if (full) { $("#msgs").innerHTML = ""; iv.nodes.clear(); iv.messages.forEach(renderBubble); }
+  $("#chat-title").textContent = s.kind === "interview" ? `${s.company} · ${s.minutes} 分钟 · ${s.mode}` : `调研：${s.company}`;
+  $("#chat-role").textContent = ROLE_NAMES[s.role];
+  $("#chat-model").textContent = s.model ? prettyModel(s.model) : "模型…";
+  const fast = $("#chat-fast");
+  fast.hidden = !s.fast.requested && s.fast.state !== "on";
+  fast.className = "chip" + (s.fast.state === "on" ? " fast-on" : "");
+  fast.textContent = s.fast.state === "on" ? "↯ fast" : s.fast.state === "cooldown" ? "fast 冷却中" : "fast 未生效";
+  fast.title = s.fast.state === "on" ? "fast mode 已开启（以 Claude Code 返回为准）" : FAST_REASONS[s.fast.reason] ?? "等待 Claude Code 返回状态";
+  $("#btn-interrupt").hidden = s.kind !== "interview" || s.role !== "interviewer";
+  $("#btn-autoread").setAttribute("aria-pressed", String(iv.autoread));
+  const busy = s.state === "busy" || s.state === "starting";
+  $("#typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ?? "思考中…")}` : "";
+  $("#btn-send").disabled = busy || s.state === "error";
+  const notice = [];
+  if (s.error) notice.push(`<div class="notice err">${esc(s.error)}${/log ?in/i.test(s.error) ? "<br>请在普通终端里运行 <code>claude</code>，用 <code>/login</code> 登录订阅账号后再试。" : ""}</div>`);
+  if (s.reviewReady) notice.push(`<div class="notice ok">复盘已生成 → <a href="#reviews/${encodeURIComponent(s.interviewId)}">查看复盘</a>　卡片也已加入「复习」。</div>`);
+  if (s.kind === "prep" && s.state === "idle") notice.push(`<div class="notice ok">调研完成后可以直接开始模拟面试：点「结束会话」回到开始页。</div>`);
+  $("#chat-notice").innerHTML = notice.join("");
+  if (s.kind === "interview") startClock(); else stopClock();
+}
+
+async function pollClock() {
+  iv.clock = await api("/api/session").catch(() => null);
+}
+function tickClock() {
+  const c = iv.clock;
+  const el = $("#timer");
+  if (!c?.active || iv.session?.kind !== "interview") { el.hidden = true; return; }
+  el.hidden = false;
+  const elapsed = (Date.now() - Date.parse(c.startedAt)) / 60000;
+  const ratio = elapsed / c.minutes;
+  const phase = ratio >= 1 ? "时间到 → 收尾" : c.phases.find(([end]) => ratio < end)[1];
+  const mm = (x) => `${Math.floor(x)}:${String(Math.floor((x % 1) * 60)).padStart(2, "0")}`;
+  $("#timer-phase").innerHTML = `<span lang="ja">${esc(phase)}</span>`;
+  $("#timer-text").textContent = `已用 ${mm(elapsed)} · 剩余 ${mm(Math.max(0, c.minutes - elapsed))}`;
+  $("#timer-bar").style.width = Math.min(100, ratio * 100) + "%";
+  el.classList.toggle("late", ratio >= 0.92);
+}
+function startClock() {
+  if (iv.timer) return;
+  pollClock().then(tickClock);
+  let n = 0;
+  iv.timer = setInterval(() => { if (++n % 10 === 0) pollClock(); tickClock(); }, 1000);
+}
+function stopClock() { clearInterval(iv.timer); iv.timer = null; $("#timer").hidden = true; }
+
+async function sendText(text) {
+  text = text.trim();
+  if (!text) return;
+  try { await api("/api/agent/send", { text }); return true; } catch (e) { toast("发送失败：" + e.message); return false; }
+}
+const input = $("#input");
+const autosize = () => { input.style.height = "auto"; input.style.height = input.scrollHeight + 2 + "px"; };
+input.addEventListener("input", autosize);
+$("#composer").onsubmit = async (e) => {
+  e.preventDefault();
+  stopMic();
+  if (await sendText(input.value)) { input.value = ""; autosize(); }
+};
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("#composer").requestSubmit(); }
+});
+$("#btn-interrupt").onclick = () => { if (confirm("提前结束面试并开始复盘？")) sendText("中断"); };
+$("#btn-close").onclick = async () => {
+  if (iv.session?.state === "busy" && !confirm("会话还在进行，确定结束吗？")) return;
+  if (iv.session?.kind === "interview" && iv.session.role === "interviewer" && !confirm("面试还没复盘，结束会话后需要在终端里用 /review 补做。确定结束吗？")) return;
+  await api("/api/agent/close", {}).catch(() => {});
+  iv.session = { ...iv.session, state: "closed" };
+  renderChat(false);
+};
+$("#btn-autoread").onclick = () => { iv.autoread = !iv.autoread; store.set("autoread", iv.autoread); $("#btn-autoread").setAttribute("aria-pressed", String(iv.autoread)); if (!iv.autoread) synth?.cancel(); };
+
+// Read aloud only the Japanese lines (the interviewer), not Chinese notes or 💡 hints.
+function japaneseOnly(text) {
+  return text.split("\n").filter((l) => /[぀-ヿ]/.test(l) && !l.includes("💡")).map((l) => l.replace(/[*#>`|_]/g, "").trim()).join("\n");
+}
+function speakJapanese(text) {
+  const t = japaneseOnly(text);
+  if (t && !document.hidden) speak(t);
+}
+
+// Speech-to-text (browser Web Speech API, ja-JP) into the input box; the user checks it before sending.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!Recognition) { $("#btn-mic").hidden = true; $("#composer-hint").textContent = "此浏览器不支持语音识别（请用 Chrome 或 Edge），可以用 Win+H 语音输入。想不起来的词直接说中文或打 ？。"; }
+function stopMic() { if (iv.rec) { iv.rec.stop(); iv.rec = null; $("#btn-mic").classList.remove("on"); } }
+$("#btn-mic").onclick = () => {
+  if (iv.rec) return stopMic();
+  const rec = new Recognition();
+  rec.lang = "ja-JP";
+  rec.continuous = true;
+  rec.interimResults = true;
+  const base = input.value ? input.value.replace(/\s*$/, "") + " " : "";
+  rec.onresult = (e) => {
+    let text = "";
+    for (const r of e.results) text += r[0].transcript;
+    input.value = base + text;
+    autosize();
+  };
+  rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast("语音识别出错：" + e.error); };
+  rec.onend = () => { if (iv.rec === rec) stopMic(); };
+  synth?.cancel();
+  rec.start();
+  iv.rec = rec;
+  $("#btn-mic").classList.add("on");
+};
+
 // ---------- routing & keyboard ----------
-const VIEWS = ["review", "cards", "reviews"];
+const VIEWS = ["interview", "review", "cards", "reviews"];
 async function route() {
-  const [tab, ...rest] = (location.hash.slice(1) || "review").split("/");
+  const [tab, ...rest] = (location.hash.slice(1) || (iv.session && iv.session.state !== "closed" ? "interview" : "review")).split("/");
   const view = VIEWS.includes(tab) ? tab : "review";
   for (const v of VIEWS) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   try {
-    if (view === "review") { if (rv.view === "setup") await renderSetup(); }
+    if (view === "interview") { connectEvents(); renderChat(true); }
+    else if (view === "review") { if (rv.view === "setup") await renderSetup(); }
     else if (view === "cards") { facets = null; await renderCards(); }
     else await renderReviews(rest.length ? decodeURIComponent(rest.join("/")) : null);
   } catch (e) {
@@ -865,7 +1257,8 @@ document.addEventListener("keydown", (e) => {
 
 applySettings();
 refreshStats();
-route();
+// Know about a running interview before the first route, so a refresh lands back in it.
+api("/api/agent").then((d) => { iv.session = d.session; iv.messages = d.messages; }).catch(() => {}).finally(() => { connectEvents(); route(); });
 </script>
 </body>
 </html>

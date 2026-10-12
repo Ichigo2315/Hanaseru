@@ -7,31 +7,11 @@
 //   node scripts/session.mjs hook            # Claude Code UserPromptSubmit hook (silent when idle)
 import fs from "node:fs";
 import path from "node:path";
-import { INTERVIEWS, SESSION_FILE, loadConfig, localStamp, readJson, writeJson } from "./lib/store.mjs";
-
-// Rough share of the interview each phase gets; the interviewer adapts, this is only a pacing hint.
-const PHASES = [
-  [0.1, "導入・自己紹介"],
-  [0.35, "経歴・ガクチカの深掘り"],
-  [0.55, "志望動機・企業/職種理解"],
-  [0.8, "職種適性・技術・価値観"],
-  [0.92, "逆質問"],
-  [1.0, "クロージング"],
-];
+import { activeSession as active, clock } from "./lib/clock.mjs";
+import { INTERVIEWS, SESSION_FILE, loadConfig, localStamp, writeJson } from "./lib/store.mjs";
 
 function today() {
   return localStamp().slice(0, 10);
-}
-
-function active() {
-  return readJson(SESSION_FILE, null);
-}
-
-function clock(s) {
-  const elapsed = (Date.now() - Date.parse(s.startedAt)) / 60000;
-  const ratio = elapsed / s.minutes;
-  const phase = ratio >= 1 ? "時間超過 → すぐにクロージングへ" : PHASES.find(([end]) => ratio < end)[1];
-  return { elapsed: Math.floor(elapsed), remaining: Math.max(0, Math.ceil(s.minutes - elapsed)), phase };
 }
 
 function describe(s) {

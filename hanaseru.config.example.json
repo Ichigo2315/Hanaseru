@@ -5,13 +5,41 @@
     "explainIn": "zh-CN"
   },
   "profile": {
-    "cv": ["C:/path/to/履歴書.md"],
-    "notes": ["C:/path/to/job-search-notes.md"],
+    "cv": [
+      "C:/path/to/履歴書.md"
+    ],
+    "notes": [
+      "C:/path/to/job-search-notes.md"
+    ],
     "applications": "C:/path/to/applications/*応募回答*.md",
     "targets": "C:/path/to/target-companies.md"
   },
   "interview": {
     "defaultMinutes": 45,
     "mode": "assist"
+  },
+  "web": {
+    "claudePath": null,
+    "agent": {
+      "interviewer": {
+        "model": "claude-sonnet-5-5",
+        "effort": "",
+        "thinking": "",
+        "fast": false
+      },
+      "review": {
+        "model": "claude-opus-5-5",
+        "effort": "",
+        "thinking": "",
+        "fast": false
+      },
+      "prep": {
+        "model": "claude-sonnet-5-5",
+        "effort": "",
+        "thinking": "",
+        "fast": false,
+        "maxTurns": null
+      }
+    }
   }
 }

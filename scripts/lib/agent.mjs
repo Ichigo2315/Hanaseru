@@ -1,0 +1,333 @@
+// Interviews and company research in the web UI: one long-lived Claude Agent SDK session (streaming input)
+// driving the local Claude Code with the user's own login. The repo's CLAUDE.md, slash commands
+// (/interview, /prep, /review) and the UserPromptSubmit timing hook apply exactly as in the terminal.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { query } from "@anthropic-ai/claude-agent-sdk";
+import { activeSession } from "./clock.mjs";
+import { toRuby } from "./furigana.mjs";
+import { loadSettings } from "./settings.mjs";
+import { DATA, INTERVIEWS, ROOT, loadConfig } from "./store.mjs";
+
+const TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Bash", "WebSearch", "WebFetch"];
+const READ_ONLY = new Set(["Read", "Glob", "Grep", "WebSearch", "WebFetch"]);
+const BAD_SHELL = /[;&|`$<>()]/;
+
+const WEB_NOTE = `
+# Hanaseru Web
+本会话由 Hanaseru 的本地 Web 界面驱动。用户在浏览器里看你的文字（日语会自动加注音，你不要输出 <ruby> 或假名注音），
+可以点输入框旁的麦克风按钮用日语说话（浏览器语音识别），也可以打字。开场说明里不要提 Win+H，改说"点麦克风按钮说日语"。
+工具调用不会显示给用户。只能运行 \`node scripts/*.mjs\`（工作目录已经是仓库根目录，不要加 cd），只能写 data/ 下的文件。`;
+
+/** Claude Code executable: hanaseru.config.json web.claudePath, else ~/.local/bin/claude(.exe), else the SDK's own. */
+export function claudePath() {
+  const configured = loadConfig().web?.claudePath;
+  if (configured) return configured;
+  const local = path.join(os.homedir(), ".local", "bin", process.platform === "win32" ? "claude.exe" : "claude");
+  return fs.existsSync(local) ? local : undefined;
+}
+
+// When this server is itself started from inside a Claude Code session, don't leak that session's
+// variables (host auth, gateway URL…) into the child: it must use the user's own login.
+function childEnv() {
+  const env = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "hanaseru/0.1" };
+  if (process.env.CLAUDECODE) for (const k of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC)/.test(k) && k !== "CLAUDE_AGENT_SDK_CLIENT_APP") delete env[k];
+  return env;
+}
+
+const inside = (file, dir) => {
+  const rel = path.relative(dir, path.resolve(ROOT, file));
+  return rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+};
+
+/** null when the tool call is allowed, else the reason it is denied (shown to the model). */
+export function checkTool(name, input = {}) {
+  if (READ_ONLY.has(name)) return null;
+  if (name === "Write" || name === "Edit") {
+    return input.file_path && inside(input.file_path, DATA) ? null : "只能写 data/ 目录下的文件。";
+  }
+  if (name === "Bash") {
+    // Heredoc bodies (transcript text for session.mjs log) are data, not shell; check only the command line.
+    const cmd = String(input.command ?? "").replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)/g, "<<'$2'").trim();
+    const m = cmd.match(/^node\s+scripts\/([\w./-]+)\.mjs\b([^\n]*?)(\s*<<'\w+')?$/);
+    if (m && !m[1].includes("..") && !m[2].includes("..") && !BAD_SHELL.test(m[2])) return null;
+    return "只能运行单条 `node scripts/<名字>.mjs …` 命令（不要加 cd、管道或 &&；需要多行输入时用 <<'EOF' heredoc）。";
+  }
+  return `这个会话不能使用 ${name}。`;
+}
+
+function toolStatus(name, input = {}) {
+  const cmd = String(input.command ?? "");
+  const file = String(input.file_path ?? "");
+  if (name === "Bash") {
+    if (cmd.includes("session.mjs start")) return "准备面试…";
+    if (cmd.includes("session.mjs log")) return "记录中…";
+    if (cmd.includes("session.mjs end")) return "面试结束，开始复盘…";
+    if (/cards\.mjs|build-review/.test(cmd)) return "生成复盘中…";
+    if (cmd.includes("furigana")) return "查读音…";
+    return "运行脚本…";
+  }
+  if (name === "Write" || name === "Edit") return file.includes("companies") ? "整理调研结果…" : file.includes("interviews") ? "生成复盘中…" : "写入文件…";
+  if (name === "WebSearch") return "联网搜索…";
+  if (name === "WebFetch") return "阅读网页…";
+  return "阅读资料…";
+}
+
+// Furigana only for Japanese: a clause (split at punctuation) gets ruby only if it contains kana,
+// so Chinese explanations in the same message keep their plain characters.
+const KANA = /[぀-ヿ]/;
+export async function rubyMixed(text) {
+  const parts = text.split(/([\s。！？!?、，,：:；;（）()「」『』【】—–\-*#>|]+)/);
+  let out = "";
+  for (const p of parts) out += KANA.test(p) ? `<span lang="ja">${await toRuby(p.replace(/[{}]/g, ""))}</span>` : p;
+  return out;
+}
+
+// ---------- models ----------
+let modelsCache = null;
+/** Models the local Claude Code offers (with fast-mode / effort support), asked once per server run. */
+export async function supportedModels() {
+  if (modelsCache) return modelsCache;
+  async function* idle() { await new Promise(() => {}); }
+  const q = query({ prompt: idle(), options: { cwd: ROOT, pathToClaudeCodeExecutable: claudePath(), env: childEnv(), settingSources: ["user"], tools: [] } });
+  try {
+    const list = await Promise.race([q.supportedModels(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]);
+    modelsCache = list.map((m) => ({ value: m.value, resolved: m.resolvedModel ?? m.value, name: m.displayName, fast: Boolean(m.supportsFastMode), efforts: m.supportedEffortLevels ?? [] }));
+  } finally {
+    q.close();
+  }
+  return modelsCache;
+}
+const fastCapable = (model, models) => {
+  const row = models?.find((m) => m.resolved === model || m.value === model) ?? (model ? null : models?.find((m) => m.value === "default"));
+  return row ? row.fast : /opus/.test(model);
+};
+
+// ---------- sessions ----------
+export class AgentSession {
+  constructor({ kind, company, minutes, mode }) {
+    this.id = crypto.randomUUID();
+    this.kind = kind; // "interview" | "prep"
+    this.company = company;
+    this.minutes = minutes;
+    this.mode = mode;
+    this.role = kind === "prep" ? "prep" : "interviewer";
+    this.state = "starting"; // starting | busy | idle | closed | error
+    this.status = "启动中…";
+    this.messages = [];
+    this.model = null;
+    this.fast = { requested: false, state: null, reason: null };
+    this.interviewId = null;
+    this.reviewReady = false;
+    this.error = null;
+    this.stderr = [];
+    this.listeners = new Set();
+    this.pending = [];
+    this.wake = null;
+    this.current = null; // bubble receiving streamed text
+  }
+
+  summary() {
+    const { id, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error } = this;
+    return { id, kind, company, minutes, mode, role, state, status, model, fast, interviewId, reviewReady, error };
+  }
+
+  emit(type, data) {
+    for (const fn of this.listeners) fn(type, data);
+  }
+  meta(patch) {
+    Object.assign(this, patch);
+    this.emit("meta", this.summary());
+  }
+
+  roleOptions(r, models) {
+    const fast = r.fast && fastCapable(r.model, models);
+    return { model: r.model || undefined, effort: r.effort || undefined, thinking: r.thinking === "disabled" ? { type: "disabled" } : undefined, fast };
+  }
+
+  async start(firstMessage) {
+    const settings = loadSettings().agent;
+    const models = await supportedModels().catch(() => null);
+    const r = this.roleOptions(settings[this.role], models);
+    this.fast.requested = r.fast;
+    const options = {
+      cwd: ROOT,
+      pathToClaudeCodeExecutable: claudePath(),
+      env: childEnv(),
+      settingSources: ["user", "project", "local"],
+      systemPrompt: { type: "preset", preset: "claude_code", append: WEB_NOTE },
+      includePartialMessages: true,
+      tools: TOOLS,
+      permissionMode: "default",
+      canUseTool: async (name, input) => {
+        const reason = checkTool(name, input);
+        return reason ? { behavior: "deny", message: reason } : { behavior: "allow", updatedInput: input };
+      },
+      // Runs before permission rules, so project/user "allow" rules cannot widen the whitelist.
+      hooks: {
+        PreToolUse: [{ hooks: [async (h) => {
+          const reason = checkTool(h.tool_name, h.tool_input);
+          return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: reason ? "deny" : "allow", permissionDecisionReason: reason ?? "Hanaseru whitelist" } };
+        }] }],
+      },
+      model: r.model,
+      effort: r.effort,
+      thinking: r.thinking,
+      settings: r.fast ? { fastMode: true } : undefined,
+      maxTurns: this.kind === "prep" ? settings.prep.maxTurns ?? undefined : undefined,
+      stderr: (d) => { this.stderr.push(d); if (this.stderr.length > 40) this.stderr.shift(); },
+    };
+    this.q = query({ prompt: this.input(), options });
+    this.send(firstMessage, { hidden: true });
+    this.loop();
+  }
+
+  async *input() {
+    for (;;) {
+      while (this.pending.length) yield this.pending.shift();
+      await new Promise((r) => (this.wake = r));
+      if (this.state === "closed") return;
+    }
+  }
+
+  send(text, { hidden = false } = {}) {
+    if (this.state === "closed" || this.state === "error") throw Object.assign(new Error("会话已结束"), { status: 409 });
+    if (!hidden) {
+      const msg = { id: crypto.randomUUID(), role: "user", text, done: true };
+      this.messages.push(msg);
+      this.emit("bubble", msg);
+    }
+    this.pending.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null });
+    this.wake?.();
+    this.meta({ state: "busy", status: "思考中…" });
+  }
+
+  bubble(apiId) {
+    let b = this.messages.find((m) => m.apiId === apiId);
+    if (!b) {
+      b = { id: crypto.randomUUID(), apiId, role: "assistant", text: "", ruby: null, done: false };
+      this.messages.push(b);
+      this.emit("bubble", b);
+    }
+    return b;
+  }
+
+  async finalize(b) {
+    if (!b.text.trim()) return;
+    const text = b.text;
+    const ruby = await rubyMixed(text).catch(() => null);
+    if (b.text !== text) return; // more text arrived meanwhile; a later call will finish it
+    Object.assign(b, { ruby, done: true });
+    this.emit("bubble", b);
+  }
+
+  // Interview finished → continue in the same SDK session with the review role's model and options.
+  async switchRole(role) {
+    if (this.role === role) return;
+    this.role = role;
+    const models = await supportedModels().catch(() => null);
+    const r = this.roleOptions(loadSettings().agent[role], models);
+    this.fast.requested = r.fast;
+    this.meta({});
+    try {
+      await this.q.setModel(r.model);
+      await this.q.applyFlagSettings({ fastMode: r.fast, effortLevel: r.effort ?? null });
+      await this.q.setMaxThinkingTokens(r.thinking ? 0 : null);
+    } catch (e) {
+      console.error("switch role:", e.message);
+    }
+  }
+
+  readFast(m) {
+    if (m.fast_mode_state === undefined) return;
+    this.fast.state = m.fast_mode_state;
+    this.fast.reason = m.fast_mode_disabled_reason ?? null;
+  }
+
+  async loop() {
+    try {
+      for await (const m of this.q) {
+        if (this.state === "closed") break;
+        if (m.parent_tool_use_id) continue; // subagent traffic
+        if (m.type === "system" && m.subtype === "init") {
+          this.readFast(m);
+          this.meta({ model: m.model });
+        } else if (m.type === "stream_event") {
+          const ev = m.event;
+          if (ev.type === "message_start") this.current = ev.message.id;
+          else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+            const b = this.bubble(this.current);
+            b.text += ev.delta.text;
+            b.streamed = true;
+            b.done = false;
+            if (this.status) this.meta({ status: null });
+            this.emit("delta", { id: b.id, text: ev.delta.text });
+          }
+        } else if (m.type === "assistant") {
+          const msg = m.message;
+          if (msg.model && msg.model !== "<synthetic>" && msg.model !== this.model) this.meta({ model: msg.model });
+          for (const block of msg.content ?? []) {
+            if (block.type === "text") {
+              const b = this.bubble(msg.id);
+              if (!b.streamed) b.text += (b.text ? "\n\n" : "") + block.text;
+              this.finalize(b);
+            } else if (block.type === "tool_use") {
+              this.meta({ status: toolStatus(block.name, block.input) });
+              if (block.name === "Bash" && String(block.input?.command).includes("session.mjs end")) this.switchRole("review");
+            }
+          }
+          if (m.error) this.meta({ error: m.error });
+        } else if (m.type === "result") {
+          this.readFast(m);
+          for (const b of this.messages) if (b.role === "assistant" && !b.done) this.finalize(b);
+          const s = activeSession();
+          if (s?.id) this.interviewId = s.id;
+          const reviewReady = Boolean(this.interviewId && fs.existsSync(path.join(INTERVIEWS, this.interviewId, "review.md")));
+          const error = m.is_error ? (m.result || m.subtype) : null;
+          this.meta({ state: "idle", status: null, reviewReady, error });
+        } else if (m.type === "system" && m.subtype === "notification") {
+          this.meta({ status: m.text ?? m.message ?? null });
+        }
+      }
+      if (this.state !== "closed") this.meta({ state: "closed", status: null });
+    } catch (e) {
+      const detail = this.stderr.join("").trim().split("\n").slice(-3).join(" ");
+      this.meta({ state: "error", status: null, error: `${e.message}${detail ? ` (${detail})` : ""}` });
+    }
+  }
+
+  close() {
+    if (this.state === "closed") return;
+    this.state = "closed";
+    this.wake?.();
+    try { this.q?.close(); } catch {}
+    this.meta({ status: null });
+  }
+}
+
+// ---------- companies ----------
+/** Companies from the targets file (table cells under a 公司 header, bold names preferred) plus researched ones. */
+export function listCompanies() {
+  const names = new Map();
+  const targets = loadConfig().profile?.targets;
+  try {
+    let col = -1;
+    for (const line of fs.readFileSync(targets, "utf8").split("\n")) {
+      if (!line.trim().startsWith("|")) { col = -1; continue; }
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (/^:?-+/.test(cells[0])) continue;
+      const header = cells.findIndex((c) => c.includes("公司"));
+      if (header >= 0 && col === -1) { col = header; continue; }
+      if (col < 0 || !cells[col]) continue;
+      const cell = cells[col];
+      const name = (cell.match(/\*\*(.+?)\*\*/)?.[1] ?? cell).trim();
+      const role = cell.includes("**") ? cell.replace(/\*\*.+?\*\*/, "").trim() : "";
+      if (name && !names.has(name)) names.set(name, { name, role });
+    }
+  } catch {}
+  const dir = path.join(DATA, "companies");
+  const prepped = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)) : [];
+  return { targets: [...names.values()], prepped };
+}

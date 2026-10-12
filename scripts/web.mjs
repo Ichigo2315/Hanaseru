@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Local web UI for studying cards and reading reviews. Zero dependencies beyond the card scheduler; no LLM calls.
+// Local web UI: mock interviews and company research (through the local Claude Code via the Agent SDK),
+// card review, deck browsing and interview reviews.
 //   node scripts/web.mjs [--port 5173]          → http://localhost:5173 (bound to 127.0.0.1 only)
 //
 // API (JSON):
@@ -11,11 +12,23 @@
 //   POST /api/undo                              revert the last grade made through this server
 //   GET  /api/interviews
 //   GET  /api/interviews/<id>/review            { markdown } of review.md
+//   GET  /api/companies                         targets file + researched companies
+//   GET  /api/session                           running interview clock (data/active-session.json)
+//   GET  /api/agent                             current interview/research session + messages
+//   GET  /api/agent/events                      SSE: snapshot, bubble, delta, meta
+//   POST /api/agent/start { kind: interview|prep, company, minutes, mode }
+//   POST /api/agent/send  { text }
+//   POST /api/agent/close
+//   GET  /api/settings · POST /api/settings · GET /api/models
+//   POST /api/shutdown
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { AgentSession, listCompanies, supportedModels } from "./lib/agent.mjs";
 import { RATINGS, gradeCard, isDue, isNew, loadCards, matches, previewGrades, saveCards, selectDue, statsBySource } from "./lib/cards.mjs";
-import { INTERVIEWS, ROOT } from "./lib/store.mjs";
+import { PHASES, activeSession } from "./lib/clock.mjs";
+import { loadSettings, saveSettings } from "./lib/settings.mjs";
+import { INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
 
 const args = process.argv.slice(2);
 const PORT = Number((args.includes("--port") && args[args.indexOf("--port") + 1]) || process.env.PORT || 5173);
@@ -129,6 +142,14 @@ async function route(req, url) {
       if (markdown === null) throw Object.assign(new Error("review.md not found"), { status: 404 });
       return { markdown };
     }
+    if (p === "/api/companies") return listCompanies();
+    if (p === "/api/session") {
+      const s = activeSession();
+      return s ? { active: true, id: s.id, company: s.company, minutes: s.minutes, mode: s.mode, startedAt: s.startedAt, phases: PHASES } : { active: false };
+    }
+    if (p === "/api/agent") return agent ? { session: agent.summary(), messages: agent.messages } : { session: null, messages: [] };
+    if (p === "/api/settings") return { ...loadSettings(), defaultMinutes: loadConfig().interview?.defaultMinutes ?? 45, defaultMode: loadConfig().interview?.mode ?? "assist" };
+    if (p === "/api/models") return { models: await supportedModels() };
   }
   if (req.method === "POST") {
     // Only same-origin pages may write (blocks other sites from posting to localhost).
@@ -136,8 +157,73 @@ async function route(req, url) {
     if (origin && origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
     if (p === "/api/grade") return grade(await readBody(req));
     if (p === "/api/undo") return undo();
+    if (p === "/api/agent/start") return startAgent(await readBody(req));
+    if (p === "/api/agent/send") {
+      const { text } = await readBody(req);
+      if (!agent) throw Object.assign(new Error("没有进行中的会话"), { status: 409 });
+      if (!String(text ?? "").trim()) throw Object.assign(new Error("内容为空"), { status: 400 });
+      agent.send(String(text).slice(0, 4000));
+      return agent.summary();
+    }
+    if (p === "/api/agent/close") {
+      agent?.close();
+      return { ok: true };
+    }
+    if (p === "/api/settings") return saveSettings(await readBody(req));
+    if (p === "/api/shutdown") {
+      setTimeout(shutdown, 100);
+      return { ok: true };
+    }
   }
   throw Object.assign(new Error("not found"), { status: 404 });
+}
+
+// ---------- interview / research sessions ----------
+let agent = null;
+const sseClients = new Set(); // attach() of each open event stream
+
+function startAgent({ kind, company, minutes, mode, force }) {
+  company = String(company ?? "").replace(/\s+/g, " ").trim();
+  if (!["interview", "prep"].includes(kind)) throw Object.assign(new Error("kind must be interview|prep"), { status: 400 });
+  if (!company || company.length > 80) throw Object.assign(new Error("请填写公司"), { status: 400 });
+  if (agent && agent.state === "busy" && !force) throw Object.assign(new Error("还有一个会话正在进行"), { status: 409 });
+  agent?.close();
+  if (kind === "interview") {
+    minutes = Math.min(60, Math.max(30, Math.round(Number(minutes) || 45)));
+    mode = mode === "strict" ? "strict" : "assist";
+  }
+  const session = (agent = new AgentSession({ kind, company, minutes, mode }));
+  const first = kind === "interview" ? `/interview ${company} ${minutes} ${mode}` : `/prep ${company}`;
+  session.messages.push({ id: "start", role: "system", text: kind === "interview" ? `模拟面试：${company} · ${minutes} 分钟 · ${mode}` : `调研：${company}`, done: true });
+  session.start(first).catch((e) => session.meta({ state: "error", error: e.message }));
+  for (const attach of sseClients) attach();
+  return session.summary();
+}
+
+function events(req, res) {
+  res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive" });
+  const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+  let current = null;
+  const listener = (type, data) => send(type, data);
+  const attach = () => {
+    if (current === agent) return;
+    current?.listeners.delete(listener);
+    current = agent;
+    send("snapshot", agent ? { session: agent.summary(), messages: agent.messages } : { session: null, messages: [] });
+    agent?.listeners.add(listener);
+  };
+  attach();
+  sseClients.add(attach);
+  // Pick up a session started from another tab, and keep proxies/browsers from timing out.
+  const timer = setInterval(() => { attach(); res.write(": ping\n\n"); }, 5000);
+  req.on("close", () => { clearInterval(timer); sseClients.delete(attach); current?.listeners.delete(listener); });
+}
+
+function shutdown() {
+  agent?.close();
+  console.log("Hanaseru: shutting down");
+  server.close();
+  setTimeout(() => process.exit(0), 300);
 }
 
 function sendFile(res, file, type) {
@@ -155,6 +241,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return sendFile(res, INDEX, "text/html; charset=utf-8");
   if (req.method === "GET" && url.pathname === "/favicon.ico") return sendFile(res, ICON, "image/x-icon");
+  if (req.method === "GET" && url.pathname === "/api/agent/events") return events(req, res);
   try {
     const body = await route(req, url);
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));

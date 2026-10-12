@@ -1,21 +1,16 @@
-﻿# Creates a "Hanaseru" shortcut in the Start Menu that opens the launcher (in Windows Terminal when available).
+﻿# Creates a "Hanaseru" shortcut in the Start Menu that starts the local web UI and opens it in the browser.
 #   powershell -ExecutionPolicy Bypass -File launcher\install-shortcut.ps1
+# (The terminal menu launcher\Hanaseru.ps1 is still there as a fallback.)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
-$Launcher = Join-Path $PSScriptRoot 'Hanaseru.ps1'
+$Starter = Join-Path $PSScriptRoot 'start-web.ps1'
 $Icon = Join-Path $Root 'assets\hanaseru.ico'
 $Lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Hanaseru.lnk'
 
-$psArgs = "-NoLogo -ExecutionPolicy Bypass -File `"$Launcher`""
 $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
-$wt = Get-Command wt.exe -ErrorAction SilentlyContinue
-if ($wt) {
-    $shortcut.TargetPath = $wt.Source
-    $shortcut.Arguments = "-d `"$Root`" --title Hanaseru powershell.exe $psArgs"
-} else {
-    $shortcut.TargetPath = (Get-Command powershell.exe).Source
-    $shortcut.Arguments = $psArgs
-}
+$shortcut.TargetPath = (Get-Command powershell.exe).Source
+$shortcut.Arguments = "-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Starter`""
+$shortcut.WindowStyle = 7  # minimized, so no console flashes up before -WindowStyle Hidden applies
 $shortcut.WorkingDirectory = $Root
 $shortcut.Description = 'Hanaseru: Japanese mock interviews and flashcards'
 if (Test-Path $Icon) { $shortcut.IconLocation = $Icon }
