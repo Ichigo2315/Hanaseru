@@ -88,6 +88,10 @@ powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
 | 本机 Whisper | 免费，录音不出本机，中日英混说可以识别 | 说完才出字：8 核 CPU（Ryzen 7 9700X）上 10 秒的话约 4–5 秒，1 分钟约 15 秒；需要下载约 560 MB，运行时占约 1 GB 内存（10 分钟不用自动释放） |
 | OpenAI | 混说的效果最好，不占本机算力 | 录音上传到 OpenAI；需要自己的 API key，按录音时长计费：`gpt-transcribe` 约 $0.0045/分钟（默认，可以指定日中英三种语言）、`gpt-4o-transcribe` / `whisper-1` $0.006、`gpt-4o-mini-transcribe` $0.003。一场 45 分钟面试自己说话约 15–20 分钟 ≈ $0.1 |
 
+**中日混说**：输入框左边的「日 / 中 / 混」选识别语言。一句话里中日混着说（例如「何々ております的意思是什么」）时用「混」：本机 Whisper 按日语和中文各识别一次，取把握度更高的结果；OpenAI 则同时允许日中英三种语言。只按日语识别时，中文部分会被硬听成日语（「的意思是什么」→「大事です」）。会话页默认「混」，面试页在 GPU 或 OpenAI 上默认「混」、只用 CPU 时默认「日」（识别两次在 CPU 上会慢一倍）。
+
+**用显卡加速本机 Whisper**：有 NVIDIA 显卡时 `npm run whisper-setup` 会顺带下载官方 CUDA 版（约 685 MB，也可以 `npm run whisper-setup -- --gpu`），设置里「运行设备」默认「自动」就会用 GPU。实测 RTX 5070 Ti 上 5 秒的话约 0.1 秒（CPU 约 4 秒），「混」模式两次识别也只要约 0.2 秒。
+
 用 Whisper / OpenAI 时，点 🎤 开始录音（显示时长和音量），说完再点一次，识别结果填进输入框，确认后再发送；一次最长 3 分钟。识别时会带上“日语为主、夹中文和英文技术词”的提示（会话页切到「中」时是“中文为主”）——没有这个提示，Whisper 会把日语回答里的中文部分直接丢掉。
 
 **安装本机 Whisper**（[whisper.cpp](https://github.com/ggml-org/whisper.cpp)）：

@@ -516,7 +516,7 @@ input[type="text"] { border: 1px solid var(--line); background: var(--surface); 
 .composer-hint { grid-column: 1 / -1; font-size: 12px; color: var(--faint); }
 
 /* ---------- free study ---------- */
-.composer.study { grid-template-columns: auto auto 1fr auto; }
+.composer.study, #composer { grid-template-columns: auto auto 1fr auto; }
 .mic-lang {
   width: 36px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--accent);
   font: 600 14px/1 var(--font-ja); cursor: pointer;
@@ -675,6 +675,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
         <button type="button" class="mic" id="btn-mic" title="用日语说话（浏览器语音识别）" aria-label="语音输入">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
         </button>
+        <button type="button" class="mic-lang" id="iv-lang"></button>
         <textarea id="input" rows="1" lang="ja" placeholder="用日语回答…"></textarea>
         <button class="btn primary" id="btn-send">发送</button>
         <div class="composer-hint" id="composer-hint">点麦克风说日语，确认文字后发送（Enter 发送，Shift+Enter 换行）。想不起来的词直接说中文或打 ？。</div>
@@ -1924,10 +1925,10 @@ async function toWav(blob) {
   return new Blob([view], { type: "audio/wav" });
 }
 const SILENT = 0.004; // peak RMS below this: nothing was said (whisper would make up a sentence)
-/** lang: "ja-JP" | "zh-CN", the main language spoken. → { text, engine, model, seconds, elapsed } */
+/** lang: "ja-JP" | "zh-CN" (main language) or "mix" (both within one sentence). → { text, engine, model, seconds, elapsed } */
 async function transcribeRecording({ blob, peak }, lang) {
   if (peak < SILENT) throw new Error("没有听到声音，检查一下麦克风（设置 → 麦克风和语音识别）");
-  const res = await fetch(`/api/transcribe?lang=${lang.startsWith("zh") ? "zh" : "ja"}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: await toWav(blob) });
+  const res = await fetch(`/api/transcribe?lang=${lang === "mix" ? "mix" : lang.startsWith("zh") ? "zh" : "ja"}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: await toWav(blob) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
@@ -1978,7 +1979,7 @@ function micButton(btn, box, resize, lang = () => "ja-JP") {
       if (session) { session.stop(); session = null; btn.classList.remove("on"); return; }
       btn.classList.add("on");
       const base = box.value ? box.value.replace(/\s*$/, "") + " " : "";
-      session = await listen({ lang: lang(), onText: (t) => { box.value = base + t; resize(); }, onEnd: () => { session = null; btn.classList.remove("on"); } });
+      session = await listen({ lang: lang() === "mix" ? "ja-JP" : lang(), onText: (t) => { box.value = base + t; resize(); }, onEnd: () => { session = null; btn.classList.remove("on"); } });
       return;
     }
     if (rec) return finish();
@@ -2007,23 +2008,50 @@ function micButton(btn, box, resize, lang = () => "ja-JP") {
     return false;
   };
 }
-const stopMic = micButton($("#btn-mic"), input, autosize);
+// 日 / 中 / 混: the language(s) to recognise. 混 (both within one sentence, two decodes, the more confident wins)
+// needs a recording engine; with the browser engine the toggle only offers 日 / 中.
+const LANG_LABEL = { "ja-JP": "日", "zh-CN": "中", mix: "混" };
+const LANG_TITLE = {
+  "ja-JP": "按日语识别（点击切换）",
+  "zh-CN": "按中文识别（点击切换）",
+  mix: "中日混说：按日语和中文各识别一次，取更可信的结果（点击切换）",
+};
+const langToggles = [];
+/** Wire a toggle button; returns a getter for the effective language. def(): the default when the user never chose. */
+function langToggle(btn, key, def) {
+  const get = () => {
+    const v = store.get(key, null) ?? def();
+    return v === "mix" && !recording() ? "ja-JP" : v;
+  };
+  const show = () => { const v = get(); btn.textContent = LANG_LABEL[v]; btn.title = LANG_TITLE[v]; };
+  btn.onclick = () => {
+    const order = recording() ? ["ja-JP", "zh-CN", "mix"] : ["ja-JP", "zh-CN"];
+    store.set(key, order[(order.indexOf(get()) + 1) % order.length]);
+    show();
+  };
+  langToggles.push(show);
+  show();
+  return get;
+}
+// Interviews are mostly Japanese; on a fast engine (GPU Whisper, OpenAI) mixing costs nothing, so default to it there.
+const ivLang = langToggle($("#iv-lang"), "ivLang", () => (asr.engine === "openai" || (asr.engine === "whisper" && asr.whisperStatus?.usingGpu) ? "mix" : "ja-JP"));
+const stopMic = micButton($("#btn-mic"), input, autosize, ivLang);
 
 const HINTS = {
-  browser: { composer: "点麦克风说日语，确认文字后发送（Enter 发送，Shift+Enter 换行）。想不起来的词直接说中文或打 ？。", study: "点麦克风说话，「日 / 中」切换识别语言，确认文字后发送（Enter 发送，Shift+Enter 换行）。生成的卡片会显示在对话里，不想要可以直接删掉。" },
-  record: { composer: "点麦克风开始录音，说完再点一次，识别出的文字会填进输入框，确认后发送（Enter 发送，Shift+Enter 换行）。日语里夹中文、英文都可以。", study: "点麦克风录音，说完再点一次；「日 / 中」是你主要说的语言，夹杂的其他语言也能识别。确认文字后发送。生成的卡片会显示在对话里，不想要可以直接删掉。" },
+  browser: { composer: "点麦克风说日语，确认文字后发送（Enter 发送，Shift+Enter 换行）。想不起来的词直接说中文或打 ？。", study: "点麦克风说话，「日 / 中」切换识别语言（浏览器一次只能识别一种语言，中日混说请在设置里换成本机 Whisper），确认文字后发送。生成的卡片会显示在对话里，不想要可以直接删掉。" },
+  record: { composer: "点麦克风开始录音，说完再点一次，识别出的文字会填进输入框，确认后发送（Enter 发送，Shift+Enter 换行）。「日 / 中 / 混」切换识别语言，想不起来的词说中文时用「混」。", study: "点麦克风录音，说完再点一次；「日 / 中 / 混」切换识别语言，一句话里中日混着说（例如问某个日语表达的意思）用「混」。确认文字后发送。生成的卡片会显示在对话里，不想要可以直接删掉。" },
   none: "此浏览器不支持语音识别（请用 Chrome 或 Edge），可以用 Win+H 语音输入，或在设置里把语音识别引擎换成本机 Whisper / OpenAI。",
 };
 function updateMicUi() {
   const rec = recording();
   const usable = rec || Boolean(Recognition);
-  $("#btn-mic").hidden = $("#st-mic").hidden = $("#st-lang").hidden = !usable;
+  $("#btn-mic").hidden = $("#st-mic").hidden = $("#st-lang").hidden = $("#iv-lang").hidden = !usable;
+  for (const show of langToggles) show();
   $("#composer-hint").textContent = !usable ? HINTS.none + " 想不起来的词直接说中文或打 ？。" : HINTS[rec ? "record" : "browser"].composer;
   $("#st-hint").textContent = !usable ? HINTS.none : HINTS[rec ? "record" : "browser"].study;
   const title = rec ? `录音后用 ${ENGINE_NAMES[asr.engine]} 识别（中日英混说都可以）` : "用日语说话（浏览器语音识别）";
   $("#btn-mic").title = title;
   $("#st-mic").title = rec ? title : "语音输入";
-  $("#st-lang").title = rec ? "主要说的语言：日语 / 中文（点击切换），夹杂的其他语言也会识别" : "语音识别的语言：日语 / 中文（点击切换）";
 }
 async function loadAsr() {
   try { asr = await api("/api/asr"); } catch { return; }
@@ -2042,7 +2070,9 @@ function renderAsrSettings() {
   if (asr.engine === "browser") {
     box.innerHTML = `<p><b>免费、边说边出字</b>（Chrome / Edge 把声音发到 Google / 微软在线识别）。缺点：<b>一次只能识别一种语言</b>，日语里夹的中文词会被硬转成假名或丢掉；会话页用「日 / 中」切换。${Recognition ? "" : "<br>此浏览器不支持，请用 Chrome 或 Edge。"}</p>`;
   } else if (asr.engine === "whisper") {
-    box.innerHTML = `<p><b>免费、录音不出本机，中日英混说也能识别</b>（用 whisper.cpp，已内置“日语为主、夹中文和英文技术词”的提示）。说完才出字：8 核 CPU 上 10 秒的话约 4–5 秒、1 分钟约 15 秒；运行时占约 1 GB 内存，10 分钟不用自动释放。</p>`
+    box.innerHTML = `<p><b>免费、录音不出本机，中日英混说也能识别</b>（用 whisper.cpp）。说完才出字：用 NVIDIA 显卡（GPU）一句话约 0.1–0.3 秒；只用 CPU 时 8 核上 10 秒的话约 4–5 秒。「混」模式会按日语和中文各识别一次，CPU 上用时翻倍。运行时占约 1 GB 内存（GPU 版占显存），10 分钟不用自动释放。</p>`
+      + (w.installed ? `<div class="asr-line">运行设备 <select id="asr-whisper-device">${[["auto", "自动（有 GPU 版就用 GPU）"], ["gpu", "GPU（NVIDIA CUDA）"], ["cpu", "CPU"]].map(([v, l]) => `<option value="${v}"${v === asr.whisper.device ? " selected" : ""}${v === "gpu" && !w.gpuInstalled ? " disabled" : ""}>${l}</option>`).join("")}</select> <span class="help">${w.usingGpu ? "现在用 GPU" : "现在用 CPU"}</span></div>`
+         + (w.gpuInstalled ? "" : `<p>有 NVIDIA 显卡的话，运行 <code>npm run whisper-setup -- --gpu</code> 下载 CUDA 版（约 685 MB，GitHub 官方发布），识别会快几十倍，之后刷新这个页面。</p>`) : "")
       + (w.installed && w.model
         ? `<div class="asr-line">模型 <select id="asr-whisper-model">${w.models.map((m) => `<option${m === w.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
            <p>推荐 large-v3-turbo-q5_0；small 快约 2 倍，但中文词常被写成片假名。下载其他模型：<code>npm run whisper-setup -- --model small</code></p>`
@@ -2062,6 +2092,7 @@ function renderAsrSettings() {
     updateMicUi();
   };
   $("#asr-whisper-model")?.addEventListener("change", (e) => save({ whisper: { model: e.target.value } }).then(() => api("/api/asr/warm", {}).catch(() => {})));
+  $("#asr-whisper-device")?.addEventListener("change", (e) => save({ whisper: { device: e.target.value } }).then(() => api("/api/asr/warm", {}).catch(() => {})));
   $("#asr-openai-model")?.addEventListener("change", (e) => save({ openai: { model: e.target.value } }));
   const saveKey = () => { const k = $("#asr-key").value.trim(); if (k) save({ openai: { apiKey: k } }); else $("#asr-key").focus(); };
   $("#asr-key-save")?.addEventListener("click", saveKey);
@@ -2329,11 +2360,8 @@ stInput.addEventListener("input", stAutosize);
 stInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("#st-composer").requestSubmit(); }
 });
-let stLang = store.get("studyLang", "ja-JP");
-const showStLang = () => { $("#st-lang").textContent = stLang === "ja-JP" ? "日" : "中"; };
-showStLang();
-$("#st-lang").onclick = () => { stLang = stLang === "ja-JP" ? "zh-CN" : "ja-JP"; store.set("studyLang", stLang); showStLang(); };
-const stopStudyMic = micButton($("#st-mic"), stInput, stAutosize, () => stLang);
+const stLang = langToggle($("#st-lang"), "studyLang2", () => "mix"); // questions mix Chinese and Japanese
+const stopStudyMic = micButton($("#st-mic"), stInput, stAutosize, stLang);
 $("#st-composer").onsubmit = async (e) => {
   e.preventDefault();
   if (stopStudyMic()) return;

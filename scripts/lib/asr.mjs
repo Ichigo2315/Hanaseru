@@ -27,15 +27,23 @@ const IDLE_MS = 10 * 60 * 1000; // stop whisper-server after 10 minutes without 
 // Without one, whisper silently drops the Chinese parts of a Japanese answer.
 const PROMPTS = {
   ja: "日本語の面接の回答です。中国語や英語が混ざることがあります。えっと、前のプロジェクトでは backend の API を設計していて、那个性能瓶颈的问题を解決しました。I think scalability が一番大事です。",
-  zh: "我是学日语的，想问一下，「〜わけではない」和「〜とは限らない」有什么区别？还有，面试的时候说 backend の API 設計を担当しました，这样说自然吗？",
+  zh: "我是学日语的，想问一下，「〜ております」的意思是什么？「〜わけではない」和「〜とは限らない」有什么区别？「させていただきます」什么时候用？还有，面试的时候说 backend の API 設計を担当しました，这样说自然吗？",
 };
+// "mix": the speaker switches between Japanese and Chinese inside one utterance (typical for questions about
+// Japanese asked in Chinese). Whisper decodes one language per pass, and a forced wrong language turns the
+// other part into nonsense in the forced one ("的意思是什么" → "大事です"), so both are tried and the more
+// confident result wins.
+export const LANGS = ["ja", "zh", "mix"];
 
 // ---------- settings ----------
+// "auto" uses the CUDA build of whisper-server when it is installed (data/whisper/bin-cuda, NVIDIA GPUs:
+// tens of times faster than the CPU), otherwise the CPU build.
+export const DEVICES = ["auto", "gpu", "cpu"];
 function defaults() {
   const cfg = loadConfig().web?.asr ?? {};
   return {
     engine: ENGINES.includes(cfg.engine) ? cfg.engine : "browser",
-    whisper: { model: String(cfg.whisper?.model ?? "") },
+    whisper: { model: String(cfg.whisper?.model ?? ""), device: DEVICES.includes(cfg.whisper?.device) ? cfg.whisper.device : "auto" },
     openai: { model: OPENAI_MODELS.includes(cfg.openai?.model) ? cfg.openai.model : "gpt-transcribe" },
   };
 }
@@ -43,7 +51,10 @@ function defaults() {
 function clean(v, base) {
   return {
     engine: ENGINES.includes(v?.engine) ? v.engine : base.engine,
-    whisper: { model: typeof v?.whisper?.model === "string" ? v.whisper.model : base.whisper.model },
+    whisper: {
+      model: typeof v?.whisper?.model === "string" ? v.whisper.model : base.whisper.model,
+      device: DEVICES.includes(v?.whisper?.device) ? v.whisper.device : base.whisper.device,
+    },
     openai: { model: OPENAI_MODELS.includes(v?.openai?.model) ? v.openai.model : base.openai.model },
   };
 }
@@ -67,7 +78,10 @@ export function asrStatus() {
   return {
     ...s,
     maxSeconds: MAX_SECONDS,
-    whisperStatus: { installed: Boolean(bin), models: models.map((m) => m.name), model: pickModel(s.whisper.model, models)?.name ?? null, running: Boolean(whisper.child) },
+    whisperStatus: {
+      installed: Boolean(bin), models: models.map((m) => m.name), model: pickModel(s.whisper.model, models)?.name ?? null, running: Boolean(whisper.child),
+      gpuInstalled: Boolean(findServer("gpu")), cpuInstalled: Boolean(findServer("cpu")), usingGpu: isGpuBuild(bin), runningGpu: whisper.child ? isGpuBuild(whisper.bin) : null,
+    },
     openaiStatus: { models: OPENAI_MODELS, hasKey: Boolean(key), keySource: keySource(), keyHint: key ? key.slice(0, 3) + "…" + key.slice(-4) : null },
   };
 }
@@ -85,7 +99,7 @@ export function saveAsrSettings(input = {}) {
     else delete secrets.openaiApiKey;
     writeJson(SECRETS, secrets);
   }
-  if (next.engine !== "whisper") whisper.stop();
+  if (next.engine !== "whisper" || next.whisper.device !== cur.whisper.device) whisper.stop();
   return asrStatus();
 }
 
@@ -114,12 +128,16 @@ function walk(dir, depth = 0) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name), depth + 1) : [path.join(dir, d.name)]));
 }
 
-function findServer() {
+function findServer(device = loadAsrSettings().whisper.device) {
   const configured = loadConfig().web?.asr?.whisper?.server;
   if (configured) return fs.existsSync(configured) ? configured : null;
   const exe = process.platform === "win32" ? "whisper-server.exe" : "whisper-server";
-  return walk(path.join(WHISPER_DIR, "bin")).find((f) => path.basename(f) === exe) ?? null;
+  const find = (dir) => walk(path.join(WHISPER_DIR, dir)).find((f) => path.basename(f) === exe) ?? null;
+  const gpu = find("bin-cuda");
+  const cpu = find("bin");
+  return device === "cpu" ? cpu ?? null : device === "gpu" ? gpu ?? null : gpu ?? cpu;
 }
+const isGpuBuild = (bin) => Boolean(bin && /[\\/]bin-cuda[\\/]/.test(bin));
 
 // Better models first; large-v3-turbo is the sweet spot on CPU (quality close to large-v3, much faster).
 const MODEL_ORDER = ["large-v3-turbo-q5_0", "large-v3-turbo-q8_0", "large-v3-turbo", "large-v3-q5_0", "large-v3", "medium-q5_0", "medium", "small", "small-q5_1", "base", "tiny"];
@@ -146,7 +164,7 @@ function freePort() {
 const whisper = {
   child: null, url: null, model: null, ready: null, stderr: "", timer: null,
   async ensure(bin, model) {
-    if (this.child && this.model === model.file) return this.ready;
+    if (this.child && this.model === model.file && this.bin === bin) return this.ready;
     this.stop();
     const port = await freePort();
     const prefix = "/" + crypto.randomBytes(16).toString("hex");
@@ -154,10 +172,10 @@ const whisper = {
     const child = spawn(bin, ["-m", model.file, "--host", "127.0.0.1", "--port", String(port), "--request-path", prefix, "-t", String(threads), "-l", "ja", "-nt"], {
       cwd: path.dirname(bin), stdio: ["ignore", "ignore", "pipe"], windowsHide: true,
     });
-    Object.assign(this, { child, url: `http://127.0.0.1:${port}${prefix}`, model: model.file, stderr: "" });
+    Object.assign(this, { child, bin, url: `http://127.0.0.1:${port}${prefix}`, model: model.file, stderr: "" });
     child.stderr.on("data", (d) => { this.stderr = (this.stderr + d).slice(-2000); });
     const exited = new Promise((_, reject) => child.once("exit", (code) => {
-      if (this.child === child) Object.assign(this, { child: null, url: null, model: null, ready: null });
+      if (this.child === child) Object.assign(this, { child: null, bin: null, url: null, model: null, ready: null });
       reject(new Error(`whisper-server 退出了（code ${code}）：${this.stderr.trim().split("\n").slice(-3).join(" ")}`));
     }));
     exited.catch(() => {});
@@ -199,14 +217,35 @@ async function transcribeWhisper(wav, lang, prompt) {
     fd.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
     fd.append("language", lang);
     fd.append("prompt", prompt);
-    fd.append("response_format", "json");
+    fd.append("response_format", "verbose_json");
+    fd.append("temperature", "0");
     const res = await fetch(`${whisper.url}/inference`, { method: "POST", body: fd });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) throw new Error("Whisper 识别失败：" + (data.error ?? res.statusText));
-    return { text: String(data.text ?? ""), model: model.name };
+    return { text: String(data.text ?? ""), model: model.name, lang, score: confidence(data.segments) };
   });
   queue = run.catch(() => {});
   return run;
+}
+
+/** Duration-weighted mean avg_logprob of whisper's segments (closer to 0 = more confident). */
+function confidence(segments = []) {
+  let sum = 0, total = 0;
+  for (const sg of segments) {
+    if (typeof sg.avg_logprob !== "number") continue;
+    const w = Math.max(0.1, (sg.end ?? 0) - (sg.start ?? 0));
+    sum += sg.avg_logprob * w;
+    total += w;
+  }
+  return total ? sum / total : -Infinity;
+}
+
+/** Decode as Japanese and as Chinese, keep the more confident one. */
+async function transcribeWhisperMix(wav) {
+  const ja = await transcribeWhisper(wav, "ja", promptFor("ja"));
+  const zh = await transcribeWhisper(wav, "zh", promptFor("zh"));
+  const best = zh.score > ja.score ? zh : ja;
+  return { ...best, mix: { ja: ja.score, zh: zh.score } };
 }
 
 export const stopWhisper = () => whisper.stop();
@@ -232,8 +271,9 @@ async function transcribeOpenAI(wav, lang, prompt) {
   fd.append("prompt", prompt);
   // gpt-transcribe takes the list of expected languages; whisper-1 only one. The gpt-4o models get none,
   // so a forced language doesn't push them to translate the mixed-in parts.
-  if (model === "gpt-transcribe") for (const l of [lang, ...["ja", "zh", "en"].filter((x) => x !== lang)]) fd.append("languages[]", l);
-  if (model === "whisper-1") fd.append("language", lang);
+  const langs = lang === "mix" ? ["ja", "zh", "en"] : [lang, ...["ja", "zh", "en"].filter((x) => x !== lang)];
+  if (model === "gpt-transcribe") for (const l of langs) fd.append("languages[]", l);
+  if (model === "whisper-1" && lang !== "mix") fd.append("language", lang);
   if (model === "gpt-transcribe") for (const k of keywords()) fd.append("keywords[]", k);
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd, signal: AbortSignal.timeout(120000) });
   const data = await res.json().catch(() => ({}));
@@ -248,21 +288,24 @@ function keywords() {
 }
 
 function promptFor(lang) {
+  if (lang === "mix") lang = "zh"; // mixed questions are usually framed in Chinese around Japanese phrases
   const custom = loadConfig().web?.asr?.prompt?.[lang];
   const terms = keywords();
   return (typeof custom === "string" && custom ? custom : PROMPTS[lang]) + (terms.length ? " " + terms.join("、") : "");
 }
 
-/** wav: Buffer from the page; lang: the main language spoken ("ja" | "zh"). */
+/** wav: Buffer from the page; lang: the main language spoken ("ja" | "zh"), or "mix" for both within one utterance. */
 export async function transcribe(wav, { lang = "ja", engine } = {}) {
   const seconds = wavSeconds(wav);
   if (seconds > MAX_SECONDS + 1) throw Object.assign(new Error(`录音太长（最多 ${MAX_SECONDS} 秒）`), { status: 413 });
   if (seconds < 0.3) throw Object.assign(new Error("录音太短"), { status: 400 });
-  lang = lang === "zh" ? "zh" : "ja";
+  lang = LANGS.includes(lang) ? lang : "ja";
   engine = ENGINES.includes(engine) && engine !== "browser" ? engine : loadAsrSettings().engine;
   if (engine === "browser") throw Object.assign(new Error("当前的语音识别引擎是浏览器"), { status: 400 });
   const t = Date.now();
-  const out = await (engine === "openai" ? transcribeOpenAI : transcribeWhisper)(wav, lang, promptFor(lang));
+  const out = engine === "openai" ? await transcribeOpenAI(wav, lang, promptFor(lang))
+    : lang === "mix" ? await transcribeWhisperMix(wav)
+    : await transcribeWhisper(wav, lang, promptFor(lang));
   return { ...out, text: tidy(out.text), engine, seconds: Math.round(seconds * 10) / 10, elapsed: Math.round((Date.now() - t) / 100) / 10 };
 }
 

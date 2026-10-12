@@ -32,7 +32,7 @@
 //   POST /api/providers/login { provider }      start the CLI's browser sign-in, returns its URL
 //   POST /api/providers/login/code { provider, code } · /login/cancel { provider } · /logout { provider }
 //   GET  /api/asr · POST /api/asr { engine, whisper: { model }, openai: { model, apiKey } } · POST /api/asr/warm
-//   POST /api/transcribe?lang=ja|zh&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
+//   POST /api/transcribe?lang=ja|zh|mix&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
 //   POST /api/restart                           start a fresh server process on the same port, then exit
 //   POST /api/shutdown
 import { spawn } from "node:child_process";
