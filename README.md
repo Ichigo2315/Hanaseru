@@ -15,6 +15,14 @@ cp hanaseru.config.example.json hanaseru.config.json   # 填入你的 CV、ES、
 npm run import-decks                                    # 导入内置商务日语卡组（80 张）
 ```
 
+## 一键启动（Windows）
+
+```bash
+powershell -ExecutionPolicy Bypass -File launcher/install-shortcut.ps1
+```
+
+开始菜单会出现 **Hanaseru**，打开后是一个菜单：模拟面试、刷卡片、调研、复盘、导出 Anki。首次运行会自动 `npm install`、创建配置、导入卡组。需要先安装 [Claude Code](https://claude.com/claude-code)（或 Codex）。
+
 ## 使用（Claude Code）
 
 | 命令 | 作用 |
