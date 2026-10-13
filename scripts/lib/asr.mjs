@@ -79,7 +79,7 @@ export function asrStatus() {
     ...s,
     maxSeconds: MAX_SECONDS,
     whisperStatus: {
-      installed: Boolean(bin), models: models.map((m) => m.name), model: pickModel(s.whisper.model, models)?.name ?? null, running: Boolean(whisper.child),
+      platform: process.platform, installed: Boolean(bin), models: models.map((m) => m.name), model: pickModel(s.whisper.model, models)?.name ?? null, running: Boolean(whisper.child),
       gpuInstalled: Boolean(findServer("gpu")), cpuInstalled: Boolean(findServer("cpu")), usingGpu: isGpuBuild(bin), runningGpu: whisper.child ? isGpuBuild(whisper.bin) : null,
     },
     openaiStatus: { models: OPENAI_MODELS, hasKey: Boolean(key), keySource: keySource(), keyHint: key ? key.slice(0, 3) + "…" + key.slice(-4) : null },
@@ -134,10 +134,17 @@ function findServer(device = loadAsrSettings().whisper.device) {
   const exe = process.platform === "win32" ? "whisper-server.exe" : "whisper-server";
   const find = (dir) => walk(path.join(WHISPER_DIR, dir)).find((f) => path.basename(f) === exe) ?? null;
   const gpu = find("bin-cuda");
-  const cpu = find("bin");
+  const cpu = find("bin") ?? systemServer();
   return device === "cpu" ? cpu ?? null : device === "gpu" ? gpu ?? null : gpu ?? cpu;
 }
-const isGpuBuild = (bin) => Boolean(bin && /[\\/]bin-cuda[\\/]/.test(bin));
+/** macOS / Linux: whisper-server from Homebrew (`brew install whisper.cpp`) or anywhere on PATH. */
+export function systemServer() {
+  if (process.platform === "win32") return null;
+  const dirs = ["/opt/homebrew/bin", "/usr/local/bin", ...String(process.env.PATH ?? "").split(path.delimiter)];
+  return dirs.map((d) => path.join(d, "whisper-server")).find((f) => fs.existsSync(f)) ?? null;
+}
+// The CUDA build, or any build on Apple silicon (whisper.cpp uses Metal there).
+const isGpuBuild = (bin) => Boolean(bin && (/[\\/]bin-cuda[\\/]/.test(bin) || (process.platform === "darwin" && process.arch === "arm64")));
 
 // Better models first; large-v3-turbo is the sweet spot on CPU (quality close to large-v3, much faster).
 const MODEL_ORDER = ["large-v3-turbo-q5_0", "large-v3-turbo-q8_0", "large-v3-turbo", "large-v3-q5_0", "large-v3", "medium-q5_0", "medium", "small", "small-q5_1", "base", "tiny"];

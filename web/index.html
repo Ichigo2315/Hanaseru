@@ -486,6 +486,46 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
 
 /* ---------- interview ---------- */
 .iv-forms { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
+/* 开始使用 checklist */
+.onboard { background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; margin-bottom: 16px; display: grid; gap: 10px; }
+.onboard-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.onboard-head h2 { margin: 0; font-size: 17px; }
+.onboard-head .help { flex: 1 1 200px; }
+.onboard-step { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.onboard-step .num { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.onboard-step.done .num { background: var(--good); color: #fff; }
+.onboard-step .t b { display: block; font-size: 14.5px; }
+.onboard-step .t span { font-size: 12.5px; color: var(--muted); }
+.onboard-step .tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); margin-left: 6px; font-weight: 400; }
+/* 我的资料 */
+.profile-row { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.profile-row:first-child { border-top: none; padding-top: 0; }
+.profile-row > label, .profile-row > .lbl { font-weight: 600; font-size: 14px; }
+.profile-row textarea { width: 100%; min-height: 64px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; font: 14px/1.6 var(--font-zh); color: var(--ink); resize: vertical; }
+.file-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.file-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }
+.file-chip small { color: var(--muted); }
+.file-chip button { border: none; background: none; color: var(--muted); font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 50%; }
+.file-chip button:hover { color: var(--again); }
+.file-chip.cfg { background: transparent; border-style: dashed; }
+.drop-hint { font-size: 12px; color: var(--faint); }
+.profile-row.drag { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 8px; }
+.targets { display: grid; gap: 6px; }
+.target-row { display: grid; grid-template-columns: 1.1fr 1.4fr 1.6fr auto; gap: 6px; }
+.target-row input { min-width: 0; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 8px; font: 14px var(--font-zh); color: var(--ink); }
+.target-row button { border: none; background: none; color: var(--muted); font-size: 16px; padding: 0 6px; }
+@media (max-width: 560px) { .target-row { grid-template-columns: 1fr 1fr auto; } .target-row input:nth-child(3) { grid-column: 1 / 3; } }
+/* Whisper install */
+.install-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.install-step { display: flex; gap: 8px; align-items: center; }
+.install-step .st { width: 18px; text-align: center; }
+.install-bar { height: 6px; border-radius: 6px; background: var(--surface); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.install-bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.model-table { display: grid; gap: 4px; margin-top: 4px; }
+.model-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.model-line .help { grid-column: 1; }
+.model-line .acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; align-items: center; }
+details.model-manage summary { cursor: pointer; font-size: 13px; color: var(--accent); }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; display: grid; gap: 16px; }
 .panel h2 { margin: 0; font-size: 17px; }
 .panel p { margin: 0; }
@@ -696,6 +736,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
   <div class="engine-banner" id="engine-banner" hidden></div>
   <section id="view-interview" hidden>
     <div id="iv-setup" hidden>
+      <div class="onboard" id="onboard" hidden></div>
       <div class="iv-forms">
         <form class="panel" id="form-interview">
           <h2>模拟面试</h2>
@@ -788,6 +829,7 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
     <div class="settings-layout">
       <nav class="settings-nav" aria-label="设置分类">
         <a href="#settings/account">账号</a>
+        <a href="#settings/profile">我的资料</a>
         <a href="#settings/models">模型</a>
         <a href="#settings/mic-input">语音输入</a>
         <a href="#settings/speech">朗读</a>
@@ -799,6 +841,11 @@ dialog.wide { width: min(560px, calc(100vw - 32px)); }
           <h2>账号与 AI 引擎</h2>
           <p class="help">面试、调研和自由会话由 AI 运行，用你自己的订阅账号登录，不需要 API key。用哪个引擎由下面「模型」里选的模型决定，两个都可以登录。</p>
           <div class="engines" id="engines"><p class="help">检查中…</p></div>
+        </section>
+        <section class="set-card" id="set-profile">
+          <h2>我的资料</h2>
+          <p class="help">面试官会根据这些资料出题和追问（例如根据你的经历深挖、按目标岗位提问）。文件只保存在本机的 <code>data/profile/</code>，面试时由你登录的 AI 读取。支持 .md / .txt / .pdf / .docx（Word 会自动转出文字；PDF 只有 Claude 能直接读，用 Codex 时建议传 Word 或文本）。</p>
+          <div id="profile-box"><p class="help">加载中…</p></div>
         </section>
         <section class="set-card" id="set-models">
           <div class="set-card-head"><h2>模型</h2><button class="btn" type="button" id="models-refresh" title="重新向 Claude Code 和 Codex 读取可用模型">刷新模型列表</button></div>
@@ -1152,7 +1199,7 @@ async function renderTtsSettings() {
   if (settings.tts === "browser") {
     const v = pickVoice();
     box.innerHTML = !synth ? '<div class="notice err">此浏览器不支持朗读，换成 OpenAI 或「不朗读」。</div>'
-      : !v ? '<div class="notice err">没有找到日语语音：在 Windows「设置 → 时间和语言 → 语音」里添加日语语音包，或者换成 OpenAI。没有声音时面试官的话只显示文字。</div>'
+      : !v ? `<div class="notice err">没有找到日语语音。${/Mac/.test(navigator.platform) ? "macOS 自带日语语音（Kyoko 等）：在「系统设置 → 辅助功能 → 朗读内容 → 系统语音」里下载。" : "Windows：在「设置 → 时间和语言 → 语音 → 添加语音」里添加日语。"}或者用 Edge 浏览器打开（自带在线日语语音），或换成 OpenAI。没有声音时面试官的话只显示文字。</div><div class="asr-line"><button type="button" class="btn" id="tts-os">打开系统语音设置</button></div>`
       : `<p>现在用：<b>${esc(v.name)}</b>（上面「日语语音」可以换）。${/natural|online/i.test(v.name) ? "" : "用 <b>Edge</b> 浏览器打开 Hanaseru 会有微软的在线「自然」语音（Nanami、Keita 等），比系统自带的自然得多。"}</p>`;
   } else if (settings.tts === "openai") {
     if (!ttsInfo) ttsInfo = await api("/api/tts").catch(() => ({ models: ["gpt-4o-mini-tts"], voices: ["coral"] }));
@@ -1166,6 +1213,7 @@ async function renderTtsSettings() {
   } else {
     box.innerHTML = "<p>面试官的话只显示文字。语音面试照常可以用（你说、它听），但「只听不看」需要有声音。</p>";
   }
+  $("#tts-os")?.addEventListener("click", () => api("/api/os/speech-settings", {}).catch((e) => toast(e.message)));
   if (ttsSource()) {
     box.insertAdjacentHTML("beforeend", '<div class="asr-line"><button class="btn" type="button" id="tts-test">试听</button><span class="help">用现在的设置读一句面试开场白</span></div>');
     $("#tts-test").onclick = () => { ttsStop(); ttsSay(TTS_SAMPLE); };
@@ -1880,7 +1928,7 @@ async function renderEngines() {
   const used = agentSettings ? usedEngines() : [];
   box.innerHTML = Object.entries(ENGINES).map(([id, meta]) => {
     const st = engineState[id];
-    const state = !st.installed ? ["bad", "未安装（运行 npm install）"] : st.loggedIn ? ["ok", `已登录${st.account ? " · " + st.account : st.method ? " · " + st.method : ""}`] : ["bad", "未登录"];
+    const state = !st.installed ? ["bad", "未安装（重新运行安装程序 setup）"] : st.loggedIn ? ["ok", `已登录${st.account ? " · " + st.account : st.method ? " · " + st.method : ""}`] : ["bad", "未登录"];
     const login = st.login?.running ? `<div class="login-box">
         <div>已在浏览器打开 ${esc(meta.account)} 的登录页面，登录完成后这里会自动更新。${st.login.url ? `没有自动打开的话：<a href="${esc(st.login.url)}" target="_blank" rel="noopener">点这里打开登录页面</a>` : "正在等待登录链接…"}</div>
         <div class="code-row"><input type="text" placeholder="如果网页显示了一段代码，粘贴到这里" data-code="${id}"><button class="btn" type="button" data-send-code="${id}">提交</button></div>
@@ -1964,6 +2012,7 @@ const iv = { session: null, messages: [], nodes: new Map(), es: null, timer: nul
 $("#iv-minutes").innerHTML = [30, 35, 40, 45, 50, 55, 60].map((m) => `<option value="${m}">${m} 分钟</option>`).join("");
 
 async function renderInterviewSetup() {
+  renderOnboard().catch(() => {});
   const [s, companies] = await Promise.all([loadAgentSettings(), api("/api/companies").catch(() => ({ targets: [], prepped: [] }))]);
   if (!$("#iv-minutes").dataset.init) {
     $("#iv-minutes").value = String(s.defaultMinutes);
@@ -2316,7 +2365,7 @@ async function transcribeRecording({ blob, peak }, lang) {
 }
 /** Why the chosen recording engine can't run yet, or "". */
 function engineProblem() {
-  if (asr.engine === "whisper" && !(asr.whisperStatus.installed && asr.whisperStatus.model)) return "本机 Whisper 还没安装：在仓库目录运行 npm run whisper-setup";
+  if (asr.engine === "whisper" && !(asr.whisperStatus.installed && asr.whisperStatus.model)) return "本机 Whisper 还没装好：设置 → 语音输入 → 本机 Whisper → 一键安装";
   if (asr.engine === "openai" && !asr.openaiStatus.hasKey) return "还没有设置 OpenAI API key（设置 → 麦克风和语音识别）";
   if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return "此浏览器不支持录音";
   return "";
@@ -2629,6 +2678,112 @@ async function loadAsr() {
 updateMicUi();
 loadAsr();
 
+// ---------- 我的资料 (profile) ----------
+let profile = null; // from /api/profile
+async function loadProfile() {
+  try { profile = await api("/api/profile"); } catch { profile = null; }
+  return profile;
+}
+const KB = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB");
+async function renderProfile() {
+  const box = $("#profile-box");
+  if (!profile) await loadProfile();
+  if (!profile) { box.innerHTML = '<p class="help">读取失败</p>'; return; }
+  const p = profile;
+  const kinds = Object.entries(p.kinds);
+  const fileRow = ([kind, label]) => `<div class="profile-row" data-kind="${kind}">
+      <span class="lbl">${esc(label)}</span>
+      <div class="file-list">
+        ${p.uploads[kind].map((u) => `<span class="file-chip">${esc(u.name)} <small>${KB(u.size)}${u.converted ? " · 已转文字" : ""}</small><button type="button" data-del-file="${esc(u.name)}" title="删除" aria-label="删除">✕</button></span>`).join("")}
+        ${(p.configured[kind] ?? []).map((n) => `<span class="file-chip cfg" title="来自 hanaseru.config.json">${esc(n)}</span>`).join("")}
+        <label class="btn" style="cursor:pointer">上传<input type="file" multiple accept=".md,.txt,.markdown,.pdf,.docx" hidden data-upload="${kind}"></label>
+        <span class="drop-hint">也可以把文件拖到这里</span>
+      </div>
+    </div>`;
+  const rows = p.targets.length ? p.targets : [{ company: "", role: "", note: "" }];
+  box.innerHTML = `
+    <div class="profile-row">
+      <label for="pf-level">日语水平</label>
+      <textarea id="pf-level" placeholder="例：JLPT N1 160 分，日常会话没问题，遇到生词和复杂表达会卡住；商务日语练得不多">${esc(p.learner.level)}</textarea>
+      <div class="asr-line">母语（讲解用的语言） <select id="pf-lang">${Object.entries(p.languages).map(([v, l]) => `<option value="${v}"${v === p.learner.nativeLanguage ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    </div>
+    ${kinds.map(fileRow).join("")}
+    <div class="profile-row">
+      <span class="lbl">目标公司 <small class="muted" style="font-weight:400">面试页的公司列表来自这里；岗位和备注越具体，问题越贴近</small></span>
+      <div class="targets" id="pf-targets">${rows.map(targetRow).join("")}</div>
+      <div><button type="button" class="btn" id="pf-add">＋ 添加公司</button>${p.configured.targets?.length ? `<span class="help"> 另外还有 hanaseru.config.json 里的 ${esc(p.configured.targets.join("、"))}</span>` : ""}</div>
+    </div>`;
+  let timer = 0;
+  const saveLearner = () => api("/api/profile", { learner: { level: $("#pf-level").value, nativeLanguage: $("#pf-lang").value } }).then((d) => { profile = d; renderOnboard(); }).catch((e) => toast("保存失败：" + e.message));
+  $("#pf-level").oninput = () => { clearTimeout(timer); timer = setTimeout(saveLearner, 700); };
+  $("#pf-level").onblur = () => { clearTimeout(timer); saveLearner(); };
+  $("#pf-lang").onchange = saveLearner;
+  const saveTargets = () => {
+    const targets = [...document.querySelectorAll("#pf-targets .target-row")].map((r) => ({ company: r.children[0].value, role: r.children[1].value, note: r.children[2].value }));
+    return api("/api/profile", { targets }).then((d) => { profile = { ...d }; renderOnboard(); renderInterviewSetup().catch(() => {}); }).catch((e) => toast("保存失败：" + e.message));
+  };
+  let ttimer = 0;
+  $("#pf-targets").oninput = () => { clearTimeout(ttimer); ttimer = setTimeout(saveTargets, 700); };
+  $("#pf-targets").onclick = (e) => {
+    if (!e.target.closest("[data-del-target]")) return;
+    e.target.closest(".target-row").remove();
+    if (!$("#pf-targets").children.length) $("#pf-targets").insertAdjacentHTML("beforeend", targetRow({}));
+    saveTargets();
+  };
+  $("#pf-add").onclick = () => { $("#pf-targets").insertAdjacentHTML("beforeend", targetRow({})); $("#pf-targets").lastElementChild.querySelector("input").focus(); };
+  const upload = async (kind, files) => {
+    for (const file of files) {
+      if (file.size > 10 * 1024 * 1024) { toast(`${file.name} 太大（最多 10 MB）`); continue; }
+      try {
+        const res = await fetch(`/api/profile/upload?kind=${kind}&name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || res.statusText);
+        profile = d;
+      } catch (e) { toast(`${file.name}：${e.message}`); }
+    }
+    renderProfile();
+    renderOnboard();
+  };
+  box.querySelectorAll("[data-upload]").forEach((inp) => { inp.onchange = () => upload(inp.dataset.upload, [...inp.files]); });
+  box.querySelectorAll(".profile-row[data-kind]").forEach((row) => {
+    row.ondragover = (e) => { e.preventDefault(); row.classList.add("drag"); };
+    row.ondragleave = () => row.classList.remove("drag");
+    row.ondrop = (e) => { e.preventDefault(); row.classList.remove("drag"); upload(row.dataset.kind, [...e.dataTransfer.files]); };
+    row.onclick = async (e) => {
+      const name = e.target.closest("[data-del-file]")?.dataset.delFile;
+      if (!name || !confirm(`删除 ${name}？`)) return;
+      try { profile = await api("/api/profile/delete", { kind: row.dataset.kind, name }); } catch (err) { toast("删除失败：" + err.message); }
+      renderProfile();
+      renderOnboard();
+    };
+  });
+}
+function targetRow(t) {
+  return `<div class="target-row"><input placeholder="公司（例：SEGA）" value="${esc(t.company ?? "")}" aria-label="公司"><input placeholder="岗位 / 职种（例：开发职 · 服务器）" value="${esc(t.role ?? "")}" aria-label="岗位"><input placeholder="备注（工作内容、语言要求、截止日…）" value="${esc(t.note ?? "")}" aria-label="备注"><button type="button" data-del-target title="删除这一行" aria-label="删除">✕</button></div>`;
+}
+
+// ---------- 开始使用 checklist (on the interview page until done or hidden) ----------
+async function renderOnboard() {
+  const box = $("#onboard");
+  if (!box) return;
+  if (!engineState) await loadEngines().catch(() => {});
+  if (!profile) await loadProfile();
+  const loggedIn = engineState && Object.values(engineState).some((e) => e?.loggedIn);
+  const steps = [
+    { done: Boolean(loggedIn), title: "登录 AI 账号", tag: "必需", text: "用 Claude（Pro / Max）或 ChatGPT（Plus / Pro）订阅登录，不需要 API key", href: "#settings/account", btn: "去登录" },
+    { done: Boolean(profile?.ready), title: "填写我的资料", tag: "推荐", text: "上传 CV / ES、填目标公司，面试官会按你的经历和岗位提问", href: "#settings/profile", btn: "去填写" },
+    { done: recording() && !engineProblem(), title: "语音识别", tag: "可选", text: "默认用浏览器识别；中日混着说的话一键安装本机 Whisper（免费）", href: "#settings/mic-input", btn: "去设置" },
+    { done: Boolean(ttsSource()), title: "面试官的声音", tag: "可选", text: "朗读面试官的话、只听不看模式需要它", href: "#settings/speech", btn: "去设置" },
+  ];
+  const required = steps.slice(0, 2).every((x) => x.done);
+  if (required) store.set("onboarded", true); // from now on the app opens on 复习 again
+  box.hidden = store.get("onboardHidden", false) || steps.every((x) => x.done);
+  if (box.hidden) return;
+  box.innerHTML = `<div class="onboard-head"><h2>开始使用</h2><span class="help">完成前两步就可以开始模拟面试；复习卡片现在就能用。</span><button type="button" class="link-btn" id="onboard-hide">${required ? "完成，隐藏" : "以后再说"}</button></div>`
+    + steps.map((x, i) => `<div class="onboard-step${x.done ? " done" : ""}"><span class="num">${x.done ? "✓" : i + 1}</span><span class="t"><b>${x.title}<span class="tag">${x.tag}</span></b><span>${x.text}</span></span>${x.done ? "" : `<a class="btn${i === steps.findIndex((y) => !y.done) ? " primary" : ""}" href="${x.href}">${x.btn}</a>`}</div>`).join("");
+  $("#onboard-hide").onclick = () => { store.set("onboardHidden", true); box.hidden = true; };
+}
+
 // Settings: recognition engine.
 function renderAsrSettings() {
   $("#set-asr").value = asr.engine;
@@ -2638,13 +2793,15 @@ function renderAsrSettings() {
   if (asr.engine === "browser") {
     box.innerHTML = `<p><b>免费、边说边出字</b>（Chrome / Edge 把声音发到 Google / 微软在线识别）。缺点：<b>一次只能识别一种语言</b>，日语里夹的中文词会被硬转成假名或丢掉；会话页用「日 / 中」切换。${Recognition ? "" : "<br>此浏览器不支持，请用 Chrome 或 Edge。"}</p>`;
   } else if (asr.engine === "whisper") {
-    box.innerHTML = `<p><b>免费、录音不出本机，中日英混说也能识别</b>（用 whisper.cpp）。说完才出字：用 NVIDIA 显卡（GPU）一句话约 0.1–0.3 秒；只用 CPU 时 8 核上 10 秒的话约 4–5 秒。「混」模式会按日语和中文各识别一次，CPU 上用时翻倍。运行时占约 1 GB 内存（GPU 版占显存），10 分钟不用自动释放。</p>`
-      + (w.installed ? `<div class="asr-line">运行设备 <select id="asr-whisper-device">${[["auto", "自动（有 GPU 版就用 GPU）"], ["gpu", "GPU（NVIDIA CUDA）"], ["cpu", "CPU"]].map(([v, l]) => `<option value="${v}"${v === asr.whisper.device ? " selected" : ""}${v === "gpu" && !w.gpuInstalled ? " disabled" : ""}>${l}</option>`).join("")}</select> <span class="help">${w.usingGpu ? "现在用 GPU" : "现在用 CPU"}</span></div>`
-         + (w.gpuInstalled ? "" : `<p>有 NVIDIA 显卡的话，运行 <code>npm run whisper-setup -- --gpu</code> 下载 CUDA 版（约 685 MB，GitHub 官方发布），识别会快几十倍，之后刷新这个页面。</p>`) : "")
+    box.innerHTML = `<p><b>免费、录音不出本机，中日英混说也能识别</b>（用 whisper.cpp）。说完才出字：用 NVIDIA 显卡或 Apple 芯片一句话约 0.1–0.5 秒；只用 CPU 时 8 核上 10 秒的话约 4–5 秒。「混」模式会按日语和中文各识别一次，CPU 上用时翻倍。运行时占约 1 GB 内存，10 分钟不用自动释放。</p>`
+      + whisperInstallHtml()
+      + (w.installed && w.platform === "win32" ? `<div class="asr-line">运行设备 <select id="asr-whisper-device">${[["auto", "自动（有 GPU 版就用 GPU）"], ["gpu", "GPU（NVIDIA CUDA）"], ["cpu", "CPU"]].map(([v, l]) => `<option value="${v}"${v === asr.whisper.device ? " selected" : ""}${v === "gpu" && !w.gpuInstalled ? " disabled" : ""}>${l}</option>`).join("")}</select> <span class="help">${w.usingGpu ? "现在用 GPU" : "现在用 CPU"}</span></div>`
+         : "")
       + (w.installed && w.model
         ? `<div class="asr-line">模型 <select id="asr-whisper-model">${w.models.map((m) => `<option${m === w.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
-           <p>${w.usingGpu ? "用 GPU 时推荐 <b>large-v3</b>（最准，一句话约 0.3–1 秒）" : "只用 CPU 时推荐 large-v3-turbo-q5_0（large-v3 更准，但在 CPU 上慢好几倍）"}；small 最快，但中文词常被写成片假名。拿不准就用下面的「对比识别」拿自己的声音试。下载其他模型：<code>npm run whisper-setup -- --model large-v3</code>（约 3.1 GB）</p>`
-        : `<p>${w.installed ? "还没有模型" : "还没安装"}：在仓库目录运行 <code>npm run whisper-setup</code>，会下载 whisper.cpp（Windows CPU 版，约 9 MB，GitHub 官方发布）和模型 large-v3-turbo-q5_0（约 550 MB，Hugging Face ggerganov/whisper.cpp）到 <code>data/whisper/</code>，之后刷新这个页面。</p>`);
+           <p>${w.usingGpu ? "用 GPU 时推荐 <b>large-v3</b>（最准，一句话约 0.3–1 秒）" : "只用 CPU 时推荐 large-v3-turbo-q5_0（large-v3 更准，但在 CPU 上慢好几倍）"}；small 最快，但中文词常被写成片假名。拿不准就用下面的「对比识别」拿自己的声音试。</p>
+           ${modelManagerHtml()}`
+        : "");
   } else {
     box.innerHTML = (o.hasKey ? "" : '<div class="notice err">还没有 OpenAI API key：先在下面填写并保存，才能用这个引擎录音识别。</div>')
       + `<p><b>中日英混说效果最好、不占本机算力</b>（通常 1–3 秒出字），但<b>录音会上传到 OpenAI</b>，需要你自己的 API key，<b>按录音时长计费</b>：gpt-transcribe 约 $0.0045/分钟（推荐，可以指定“日中英”三种语言），gpt-4o-transcribe / whisper-1 $0.006，gpt-4o-mini-transcribe $0.003。一场 45 分钟面试自己说话约 15–20 分钟 ≈ $0.1。</p>
@@ -2659,6 +2816,7 @@ function renderAsrSettings() {
     renderAsrSettings();
     updateMicUi();
   };
+  wireWhisperInstall();
   $("#asr-whisper-model")?.addEventListener("change", (e) => save({ whisper: { model: e.target.value } }).then(() => api("/api/asr/warm", {}).catch(() => {})));
   $("#asr-whisper-device")?.addEventListener("change", (e) => save({ whisper: { device: e.target.value } }).then(() => api("/api/asr/warm", {}).catch(() => {})));
   $("#asr-openai-model")?.addEventListener("change", (e) => save({ openai: { model: e.target.value } }));
@@ -2681,6 +2839,88 @@ $("#set-asr").onchange = async (e) => {
   if (asr.engine === "whisper") api("/api/asr/warm", {}).catch(() => {});
   $("#asr-key")?.focus(); // chose OpenAI without a key yet
 };
+
+// ---------- local Whisper: install and models from the settings page ----------
+let whisperInfo = null; // /api/whisper
+let whisperPoll = 0;
+async function loadWhisperInfo() {
+  try { whisperInfo = await api("/api/whisper"); } catch { whisperInfo = null; }
+  return whisperInfo;
+}
+const sizeText = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb + " MB");
+function installJobHtml(job) {
+  const icon = { waiting: "·", running: "↓", done: "✓", failed: "✕" };
+  const pct = job.total ? Math.round((job.received / job.total) * 100) : 0;
+  return `<div class="install-box">${job.steps.map((st) => `<div class="install-step"><span class="st">${icon[st.state]}</span><span>${esc(st.label)}${st.state === "running" ? (job.total ? ` — ${(job.received / 1e6).toFixed(0)} / ${(job.total / 1e6).toFixed(0)} MB` : job.detail ? ` — ${esc(job.detail)}` : " …") : ""}</span></div>`).join("")}
+    ${job.running ? `<div class="install-bar"><i style="width:${pct}%"></i></div><span class="help">可以离开这个页面，下载会在后台继续。</span>` : ""}
+    ${job.error ? `<div class="notice err">${esc(job.error)}</div>` : ""}</div>`;
+}
+/** Install / upgrade offers for the whisper section. */
+function whisperInstallHtml() {
+  const w = asr.whisperStatus, info = whisperInfo;
+  if (!info) { loadWhisperInfo().then(() => asr.engine === "whisper" && renderAsrSettings()); return '<p class="help">检查中…</p>'; }
+  const job = info.job;
+  if (job.running || (job.error && job.steps.length)) return installJobHtml(job);
+  if (!w.installed) {
+    if (info.platform === "darwin" && !info.brew) return `<div class="install-box"><b>macOS 上用 Homebrew 安装 whisper.cpp。</b><span>先安装 Homebrew（<a href="https://brew.sh" target="_blank" rel="noopener">brew.sh</a>，在终端粘贴一行命令），然后回来点「刷新」就能一键安装。也可以先用浏览器或 OpenAI 识别。</span><div><button type="button" class="btn" data-wh="refresh">刷新</button></div></div>`;
+    if (!info.canInstallServer) return `<div class="install-box"><span>这个系统没有现成的 whisper.cpp 可以下载：自己编译 whisper.cpp，把 whisper-server 放到 PATH 里（或在 hanaseru.config.json 的 web.asr.whisper.server 写路径），再回来下载模型。</span>${w.models.length ? "" : `<div><button type="button" class="btn" data-wh="model" data-model="${info.defaultModel}">下载模型 ${info.defaultModel}</button></div>`}</div>`;
+    const parts = [info.platform === "darwin" ? "whisper.cpp（Homebrew，几分钟）" : "whisper.cpp（约 9 MB）"];
+    if (info.gpu && info.platform === "win32") parts.push(`显卡加速版（检测到 ${esc(info.gpu)}，约 685 MB）`);
+    const def = info.catalog.find((m) => m.name === info.defaultModel);
+    if (!w.models.length) parts.push(`模型 ${def.name}（约 ${sizeText(def.mb)}）`);
+    return `<div class="install-box"><b>还没安装本机 Whisper。</b><span>一键安装会下载：${parts.join("、")}，都放在 <code>data/whisper/</code>。来源是 whisper.cpp 官方 GitHub 发布和 Hugging Face。</span><div><button type="button" class="btn primary" data-wh="install">一键安装</button></div></div>`;
+  }
+  let out = "";
+  if (!w.models.length) out += `<div class="install-box"><b>还没有模型。</b><div><button type="button" class="btn primary" data-wh="model" data-model="${info.defaultModel}">下载 ${info.defaultModel}</button></div></div>`;
+  if (info.platform === "win32" && info.gpu && !w.gpuInstalled) out += `<div class="install-box"><span>检测到 NVIDIA 显卡（${esc(info.gpu)}）：安装显卡加速版后识别快几十倍（约 685 MB）。</span><div><button type="button" class="btn" data-wh="gpu">安装显卡加速版</button></div></div>`;
+  if (job.steps.length && !job.running && !job.error && Date.now() - job.finishedAt < 15000) out = installJobHtml(job) + out;
+  return out;
+}
+function modelManagerHtml() {
+  const info = whisperInfo;
+  if (!info) return "";
+  const have = new Set(asr.whisperStatus.models);
+  return `<details class="model-manage"${store.get("modelsOpen", false) ? " open" : ""}><summary>下载 / 删除模型</summary><div class="model-table">${info.catalog.map((m) => `
+    <div class="model-line"><span><b>${esc(m.name)}</b> · ${sizeText(m.mb)}${have.has(m.name) ? " · 已下载" : ""}</span><span class="help">${esc(m.note)}</span>
+      <span class="acts">${have.has(m.name)
+        ? (m.name === asr.whisperStatus.model ? '<span class="help">正在用</span>' : `<button type="button" class="link-btn" data-wh="delete" data-model="${esc(m.name)}">删除</button>`)
+        : `<button type="button" class="btn" data-wh="model" data-model="${esc(m.name)}">下载</button>`}</span></div>`).join("")}</div></details>`;
+}
+function wireWhisperInstall() {
+  $("#asr-detail details.model-manage")?.addEventListener("toggle", (e) => store.set("modelsOpen", e.target.open));
+  $("#asr-detail").onclick = async (e) => {
+    const b = e.target.closest("[data-wh]");
+    if (!b) return;
+    const act = b.dataset.wh, model = b.dataset.model;
+    try {
+      if (act === "refresh") { await loadWhisperInfo(); await loadAsr(); }
+      else if (act === "delete") { if (!confirm(`删除模型 ${model}？`)) return; await api("/api/whisper/delete", { name: model }); await loadAsr(); }
+      else {
+        const body = act === "install" ? { server: true, gpu: "auto", model: asr.whisperStatus.models.length ? null : whisperInfo.defaultModel }
+          : act === "gpu" ? { server: true, gpu: true, model: null } : { server: false, model };
+        whisperInfo.job = await api("/api/whisper/install", body);
+        pollWhisperInstall();
+      }
+    } catch (err) { toast(err.message); }
+    renderAsrSettings();
+  };
+}
+function pollWhisperInstall() {
+  clearTimeout(whisperPoll);
+  whisperPoll = setTimeout(async () => {
+    await loadWhisperInfo();
+    if (!whisperInfo?.job.running) {
+      await loadAsr();
+      if (asr.engine !== "whisper" && asr.whisperStatus.installed && asr.whisperStatus.models.length) {
+        // Just installed while another engine was chosen: switch to it.
+        try { asr = await api("/api/asr", { engine: "whisper" }); toast("本机 Whisper 已装好，语音识别已切换到本机 Whisper"); } catch {}
+      }
+      updateMicUi();
+      renderOnboard();
+    } else pollWhisperInstall();
+    if (!$("#view-settings").hidden) renderAsrSettings();
+  }, 1000);
+}
 
 // Settings: choose the input device, and test it (level meter + recognition with the chosen engine).
 async function fillMics() {
@@ -3092,12 +3332,16 @@ async function renderSettingsPage(section) {
   fillMics();
   renderAsrSettings();
   loadAsr().then(renderAsrSettings);
+  renderProfile();
+  loadWhisperInfo().then(() => { if (whisperInfo?.job.running) pollWhisperInstall(); renderAsrSettings(); });
   await renderEngines();
   if (target) target.scrollIntoView({ block: "start" }); else window.scrollTo({ top: 0 });
   await renderModelSettings();
 }
 async function route() {
-  const [tab, ...rest] = (location.hash.slice(1) || (iv.session && iv.session.state !== "closed" ? "interview" : "review")).split("/");
+  // First visits land on the interview page, where the 开始使用 checklist is.
+  const home = (iv.session && iv.session.state !== "closed") || !store.get("onboarded", false) ? "interview" : "review";
+  const [tab, ...rest] = (location.hash.slice(1) || home).split("/");
   const view = VIEWS.includes(tab) ? tab : "review";
   if (currentView === "settings" && view !== "settings") { stopMicTest(); clearTimeout(loginPoll); }
   if (currentView === "interview" && view !== "interview") voiceOff();
@@ -3113,7 +3357,7 @@ async function route() {
     else if (view === "cards") { facets = null; await renderCards(); }
     else await renderReviews(rest.length ? decodeURIComponent(rest.join("/")) : null);
   } catch (e) {
-    $("#view-" + view).innerHTML = `<div class="empty"><b>连接不到本地服务</b>请先运行 <code>npm run web</code>，再刷新页面。<br><small>${esc(e.message)}</small></div>`;
+    $("#view-" + view).innerHTML = `<div class="empty"><b>连接不到本地服务</b>从开始菜单 / 启动台打开 Hanaseru（会自动启动服务），再刷新页面。<br><small>${esc(e.message)}</small></div>`;
   }
 }
 window.addEventListener("hashchange", route);

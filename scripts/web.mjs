@@ -40,10 +40,17 @@
 //   GET  /api/usage[?fresh=1]                   subscription plan and plan usage (percent of each window, reset time) of the logged-in engines
 //   POST /api/transcribe?lang=ja|zh|mix&engine=   body: 16 kHz mono WAV (audio/wav) → { text, engine, model, seconds, elapsed }
 //   POST /api/transcribe/compare?lang=ja|zh|mix  same body → { seconds, lang, gpu, current, results: [{ engine, model, text, elapsed, load } | { engine, model, error }] }
+//   GET  /api/profile                           「我的资料」: learner, target companies, uploaded documents
+//   POST /api/profile { learner?, targets? }
+//   POST /api/profile/upload?kind=cv|applications|notes&name=   body: the file (.md .txt .pdf .docx)
+//   POST /api/profile/delete { kind, name }
+//   GET  /api/whisper                           what can be installed (platform, GPU, model catalog) + the install job
+//   POST /api/whisper/install { model?, server?, gpu? }  /api/whisper/delete { name }
+//   POST /api/os/speech-settings                open the system's speech settings (Windows: add Japanese voices)
 //   POST /api/restart                           start a fresh server process on the same port, then exit
 //   POST /api/shutdown
 import "./lib/hide-windows.mjs";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -55,6 +62,9 @@ import { cancelLogin, logout, providerStatus, sendLoginCode, startLogin } from "
 import { planUsage } from "./lib/usage.mjs";
 import { MAX_RECORDING_BYTES, attachRecordings, interviewRecordings, readRecording, saveRecording } from "./lib/recordings.mjs";
 import { TTS_MODELS, TTS_VOICES, synthesize } from "./lib/tts.mjs";
+import { MAX_UPLOAD, deleteUpload, profileReady, profileStatus, saveProfile, saveUpload } from "./lib/profile.mjs";
+import { DEFAULT_MODEL, MODEL_CATALOG, brewPath, canInstallServer, deleteModel, installStatus, installedModels, nvidiaGpu, startInstall } from "./lib/whisper-install.mjs";
+import { CARDS_FILE } from "./lib/store.mjs";
 
 // route() returns this for non-JSON answers (audio).
 const raw = (type, buf) => ({ [RAW]: true, type, buf });
@@ -219,6 +229,13 @@ async function route(req, url) {
       return raw(r.type, r.buf);
     }
     if (p === "/api/tts") return { models: TTS_MODELS, voices: TTS_VOICES };
+    if (p === "/api/profile") return { ...profileStatus(), ready: profileReady() };
+    if (p === "/api/whisper") {
+      return {
+        platform: process.platform, arch: process.arch, canInstallServer, brew: Boolean(brewPath()), gpu: nvidiaGpu(),
+        catalog: MODEL_CATALOG, defaultModel: DEFAULT_MODEL, installed: installedModels(), job: installStatus(),
+      };
+    }
     const m = p.match(/^\/api\/interviews\/([^/]+)\/review$/);
     if (m) {
       const markdown = readReview(decodeURIComponent(m[1]));
@@ -277,6 +294,24 @@ async function route(req, url) {
       return saveRecording(agent, await readBytes(req, MAX_RECORDING_BYTES), req.headers["content-type"] ?? "", q.get("seconds"));
     }
     if (p === "/api/tts") return raw("audio/mpeg", await synthesize(await readBody(req)));
+    if (p === "/api/profile") return { ...saveProfile(await readBody(req)), ready: profileReady() };
+    if (p === "/api/profile/upload") {
+      if (origin !== `http://${req.headers.host}`) throw Object.assign(new Error("forbidden origin"), { status: 403 });
+      return { ...saveUpload(q.get("kind"), q.get("name"), await readBytes(req, MAX_UPLOAD)), ready: profileReady() };
+    }
+    if (p === "/api/profile/delete") { const { kind, name } = await readBody(req); return { ...deleteUpload(kind, name), ready: profileReady() }; }
+    if (p === "/api/whisper/install") {
+      const { model, server = true, gpu = "auto" } = await readBody(req);
+      const job = startInstall({ model: model ?? null, server: Boolean(server), gpu });
+      return job;
+    }
+    if (p === "/api/whisper/delete") { deleteModel(String((await readBody(req)).name ?? "")); return { ok: true }; }
+    if (p === "/api/os/speech-settings") {
+      if (process.platform === "win32") spawn("cmd.exe", ["/c", "start", "", "ms-settings:speech"], { detached: true, stdio: "ignore" }).unref();
+      else if (process.platform === "darwin") spawn("open", ["x-apple.systempreferences:com.apple.preference.universalaccess?SpeechSettings"], { detached: true, stdio: "ignore" }).unref();
+      else throw Object.assign(new Error("这个系统不支持"), { status: 400 });
+      return { ok: true };
+    }
     if (p === "/api/agent/model") {
       const { ch, role, settings: patch } = await readBody(req);
       const session = sessions[channelOf(ch)];
@@ -470,6 +505,28 @@ server.on("error", (e) => {
   else console.error(e);
   process.exit(1);
 });
+
+// First start on a fresh install: import the built-in decks (business Japanese, interview phrases,
+// vocabulary, grammar) so 复习 has something from the start. Same as `npm run import-decks`.
+function importBuiltinDecks() {
+  if (fs.existsSync(CARDS_FILE)) return;
+  const steps = [
+    ["scripts/cards.mjs", "import", "decks/business-ja.json", "--source", "deck:business-ja"],
+    ["scripts/cards.mjs", "import", "decks/expressions-ja.json", "--source", "deck:expressions-ja"],
+    ["scripts/cards.mjs", "import", "decks/vocab-ja.json", "--source", "deck:vocab-ja"],
+    ["scripts/import-hanabira.mjs", "import"],
+  ];
+  (async () => {
+    for (const args of steps) {
+      await new Promise((resolve) => execFile(process.execPath, args, { cwd: ROOT, windowsHide: true }, (err, _out, stderr) => {
+        if (err) console.error("import-decks:", args.join(" "), String(stderr || err.message).trim());
+        resolve();
+      }));
+    }
+    console.log("Hanaseru: built-in decks imported");
+  })();
+}
+importBuiltinDecks();
 
 process.title = "Hanaseru Web";
 server.listen(PORT, HOST, () => console.log(`Hanaseru → http://localhost:${PORT}  (Ctrl+C to stop)`));

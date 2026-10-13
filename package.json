@@ -9,6 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "start": "node scripts/web.mjs",
     "cards": "node scripts/cards.mjs",
     "session": "node scripts/session.mjs",
     "furigana": "node scripts/furigana.mjs",

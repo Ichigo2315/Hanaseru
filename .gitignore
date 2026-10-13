@@ -4,3 +4,4 @@ data/
 hanaseru.config.json
 .claude/settings.local.json
 *.tmp
+runtime/

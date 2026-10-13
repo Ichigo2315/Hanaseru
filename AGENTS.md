@@ -5,8 +5,8 @@
 AI 编程助手（Claude Code / Codex）本身就是面试官，脚本负责注音、卡片调度和计时。用户主要通过本地 Web 界面（`npm run web`）使用：Web 里的面试和调研是用 Agent SDK 驱动本机 Claude Code，执行的仍是下面这些斜杠命令和工作流；用户的发言来自浏览器语音识别或打字。
 
 ## 用户
-读 `hanaseru.config.json`：`learner` 是用户的日语水平，`profile` 是 CV、ES、目标公司等文件路径（在仓库外，属于个人数据）。
-讲解语言用 `learner.explainIn`（中文）；面试本身全程日语。
+运行 `node scripts/profile.mjs`：列出用户的日语水平、讲解语言，以及要读的 CV、ES/応募回答、目标公司、求职笔记的文件路径（来自设置页「我的资料」和 `hanaseru.config.json`，都是个人数据）。
+讲解用其中的讲解语言（通常是中文）；面试本身全程日语。
 
 ## 工作流
 用户说了下面任一意思时，读对应文件并严格照做：

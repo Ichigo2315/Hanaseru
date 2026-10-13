@@ -5,7 +5,7 @@
 
 ## 1. 准备（不要向用户展示过程）
 
-1. 读 `hanaseru.config.json`，再读 profile 里的所有文件：
+1. 运行 `node scripts/profile.mjs`，再读它列出的所有文件（PDF 也可以直接读）：
    - `cv`：履歴書
    - `applications`：glob 匹配到的 ES/応募回答，**优先读和这家公司对应的那份**
    - `targets`：目标公司列表里这家公司的那一行（岗位、工作内容、语言要求）

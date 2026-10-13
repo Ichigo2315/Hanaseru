@@ -9,10 +9,13 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { loadCards } from "./cards.mjs";
 import { activeSession } from "./clock.mjs";
 import { toRuby } from "./furigana.mjs";
+import { targetCompanies } from "./profile.mjs";
 import { loadSettings } from "./settings.mjs";
 import { DATA, INTERVIEWS, ROOT, loadConfig } from "./store.mjs";
 
-const TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Bash", "WebSearch", "WebFetch"];
+// Claude Code's shell is Bash (Git Bash on Windows) or, on Windows PCs without Git for Windows, PowerShell.
+const TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Bash", "PowerShell", "WebSearch", "WebFetch"];
+const SHELLS = new Set(["Bash", "PowerShell"]);
 const READ_ONLY = new Set(["Read", "Glob", "Grep", "WebSearch", "WebFetch"]);
 const BAD_SHELL = /[;&|`$<>()]/;
 
@@ -20,7 +23,9 @@ export const WEB_NOTE = `
 # Hanaseru Web
 本会话由 Hanaseru 的本地 Web 界面驱动。用户在浏览器里看你的文字（日语会自动加注音，你不要输出 <ruby> 或假名注音），
 可以点输入框旁的麦克风按钮用日语说话（浏览器语音识别），也可以打字。开场说明里不要提 Win+H，改说"点麦克风按钮说日语"。
-工具调用不会显示给用户。只能运行 \`node scripts/*.mjs\`（工作目录已经是仓库根目录，不要加 cd），只能写 data/ 下的文件。`;
+工具调用不会显示给用户。只能运行 \`node scripts/*.mjs\`（工作目录已经是仓库根目录，不要加 cd），只能写 data/ 下的文件。
+如果你的 shell 是 PowerShell（没有 Bash）：heredoc（<<'EOF'）不能用，需要给脚本传多行文本时，先用 Write 把内容写进 data/tmp/ 下的 UTF-8 文件，
+再用 --file 传给脚本，例如 node scripts/session.mjs log --file data/tmp/log.md、node scripts/study-card.mjs --file data/tmp/cards.json。`;
 
 /** Claude Code executable: hanaseru.config.json web.claudePath, else ~/.local/bin/claude(.exe), else the SDK's own. */
 export function claudePath() {
@@ -34,6 +39,11 @@ export function claudePath() {
 // variables (host auth, gateway URL…) into the child: it must use the user's own login.
 export function childEnv() {
   const env = { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "hanaseru/0.1" };
+  // The workflows run `node scripts/…`: make sure that is this Node, also when it is the portable one in
+  // runtime/ that setup downloaded (not on the user's PATH).
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const dir = path.dirname(process.execPath);
+  if (!String(env[key] ?? "").split(path.delimiter).some((p) => path.resolve(p || ".") === dir)) env[key] = dir + path.delimiter + (env[key] ?? "");
   if (process.env.CLAUDECODE) for (const k of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC)/.test(k) && k !== "CLAUDE_AGENT_SDK_CLIENT_APP") delete env[k];
   return env;
 }
@@ -49,7 +59,7 @@ export function checkTool(name, input = {}) {
   if (name === "Write" || name === "Edit") {
     return input.file_path && inside(input.file_path, DATA) ? null : "只能写 data/ 目录下的文件。";
   }
-  if (name === "Bash") {
+  if (SHELLS.has(name)) {
     // Heredoc bodies (transcript text for session.mjs log) are data, not shell; check only the command line.
     const cmd = String(input.command ?? "").replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)/g, "<<'$2'").trim();
     const m = cmd.match(/^node\s+scripts\/([\w./-]+)\.mjs\b([^\n]*?)(\s*<<'\w+')?$/);
@@ -62,7 +72,7 @@ export function checkTool(name, input = {}) {
 export function toolStatus(name, input = {}) {
   const cmd = String(input.command ?? "");
   const file = String(input.file_path ?? "");
-  if (name === "Bash") {
+  if (SHELLS.has(name)) {
     if (cmd.includes("session.mjs start")) return "准备面试…";
     if (cmd.includes("session.mjs log")) return "记录中…";
     if (cmd.includes("session.mjs end")) return "面试结束，开始复盘…";
@@ -311,7 +321,7 @@ export class AgentSession {
               this.finalize(b);
             } else if (block.type === "tool_use") {
               this.meta({ status: toolStatus(block.name, block.input) });
-              if (block.name === "Bash" && String(block.input?.command).includes("session.mjs end")) this.switchRole("review");
+              if (SHELLS.has(block.name) && String(block.input?.command).includes("session.mjs end")) this.switchRole("review");
             }
           }
           if (m.error) this.meta({ error: m.error });
@@ -386,26 +396,9 @@ export class AgentSession {
 }
 
 // ---------- companies ----------
-/** Companies from the targets file (table cells under a 公司 header, bold names preferred) plus researched ones. */
+/** Target companies (settings page and the targets file) plus researched ones. */
 export function listCompanies() {
-  const names = new Map();
-  const targets = loadConfig().profile?.targets;
-  try {
-    let col = -1;
-    for (const line of fs.readFileSync(targets, "utf8").split("\n")) {
-      if (!line.trim().startsWith("|")) { col = -1; continue; }
-      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-      if (/^:?-+/.test(cells[0])) continue;
-      const header = cells.findIndex((c) => c.includes("公司"));
-      if (header >= 0 && col === -1) { col = header; continue; }
-      if (col < 0 || !cells[col]) continue;
-      const cell = cells[col];
-      const name = (cell.match(/\*\*(.+?)\*\*/)?.[1] ?? cell).trim();
-      const role = cell.includes("**") ? cell.replace(/\*\*.+?\*\*/, "").trim() : "";
-      if (name && !names.has(name)) names.set(name, { name, role });
-    }
-  } catch {}
   const dir = path.join(DATA, "companies");
   const prepped = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)) : [];
-  return { targets: [...names.values()], prepped };
+  return { targets: targetCompanies(), prepped };
 }
