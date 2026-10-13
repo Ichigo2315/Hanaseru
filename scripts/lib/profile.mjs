@@ -162,6 +162,8 @@ export function profileStatus() {
     uploads: Object.fromEntries(Object.keys(KINDS).map((k) => [k, uploaded(k).map(({ name, size, text }) => ({ name, size, converted: Boolean(text) }))])),
     // Files configured in hanaseru.config.json, shown read-only (names only).
     configured: Object.fromEntries(["cv", "applications", "notes", "targets"].map((k) => [k, list(cfg[k]).map((f) => path.basename(f))])),
+    // Companies read from that targets file and not in the table yet (the page offers to import them).
+    configuredCompanies: fileCompanies().filter((c) => !loadTargets().some((t) => t.company === c.name)),
   };
 }
 
@@ -171,10 +173,17 @@ export function profileReady() {
   return f.cv.length > 0 || loadTargets().length > 0 || f.targets.length > 0;
 }
 
-/** Target companies for the interview form: settings page first, then a targets file's table (公司 column). */
+/** Target companies for the interview form: settings page first, then the targets file from hanaseru.config.json. */
 export function targetCompanies() {
   const names = new Map();
   for (const t of loadTargets()) names.set(t.company, { name: t.company, role: t.role });
+  for (const c of fileCompanies()) if (!names.has(c.name)) names.set(c.name, c);
+  return [...names.values()];
+}
+
+/** Companies in the targets file(s) of hanaseru.config.json: a Markdown table with a 公司 column (bold names preferred). */
+function fileCompanies() {
+  const names = new Map();
   for (const file of list(loadConfig().profile?.targets)) {
     try {
       let col = -1;

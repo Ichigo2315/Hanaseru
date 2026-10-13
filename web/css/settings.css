@@ -122,3 +122,4 @@ dialog h2 { margin: 0 0 16px; font-size: 17px; }
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
   padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 50; box-shadow: var(--shadow);
 }
+.cfg-companies { display: grid; gap: 6px; margin-top: 6px; }

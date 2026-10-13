@@ -37,7 +37,10 @@ export async function renderProfile() {
     <div class="profile-row">
       <span class="lbl">${t("目标公司")} <small class="muted" style="font-weight:400">${t("面试页的公司列表来自这里；岗位和备注越具体，问题越贴近")}</small></span>
       <div class="targets" id="pf-targets">${rows.map(targetRow).join("")}</div>
-      <div><button type="button" class="btn" id="pf-add">${t("＋ 添加公司")}</button>${p.configured.targets?.length ? `<span class="help"> ${t("另外还有 hanaseru.config.json 里的 {0}", esc(p.configured.targets.join("、")))}</span>` : ""}</div>
+      <div><button type="button" class="btn" id="pf-add">${t("＋ 添加公司")}</button></div>
+      ${p.configuredCompanies?.length ? `<div class="cfg-companies"><span class="help">${t("hanaseru.config.json 指定的 {0} 里还有 {1} 家公司（面试页也会列出）：", esc(p.configured.targets.join("、")), p.configuredCompanies.length)}</span>
+        <div class="file-list">${p.configuredCompanies.map((c) => `<span class="file-chip cfg" title="${esc(c.role)}">${esc(c.name)}</span>`).join("")}</div>
+        <div><button type="button" class="btn" id="pf-import">${t("导入到表格（之后可以编辑）")}</button></div></div>` : ""}
     </div>`;
   let timer = 0;
   const saveLearner = () => api("/api/profile", { learner: { level: $("#pf-level").value, nativeLanguage: $("#pf-lang").value } }).then((d) => { profile = d; renderOnboard(); }).catch((e) => toast(t("保存失败：") + e.message));
@@ -56,6 +59,12 @@ export async function renderProfile() {
     if (!$("#pf-targets").children.length) $("#pf-targets").insertAdjacentHTML("beforeend", targetRow({}));
     saveTargets();
   };
+  $("#pf-import")?.addEventListener("click", () => {
+    const rows = [...document.querySelectorAll("#pf-targets .target-row")].filter((r) => r.children[0].value.trim());
+    if (!rows.length) $("#pf-targets").innerHTML = "";
+    $("#pf-targets").insertAdjacentHTML("beforeend", p.configuredCompanies.map((c) => targetRow({ company: c.name, role: c.role })).join(""));
+    saveTargets().then(renderProfile);
+  });
   $("#pf-add").onclick = () => { $("#pf-targets").insertAdjacentHTML("beforeend", targetRow({})); $("#pf-targets").lastElementChild.querySelector("input").focus(); };
   const upload = async (kind, files) => {
     for (const file of files) {
