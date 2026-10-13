@@ -494,7 +494,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return sendFile(res, INDEX, "text/html; charset=utf-8");
   if (req.method === "GET" && url.pathname === "/favicon.ico") return sendFile(res, ICON, "image/x-icon");
-  const asset = req.method === "GET" && staticFile(url.pathname);
+  const asset = (req.method === "GET" || req.method === "HEAD") && staticFile(url.pathname);
   if (asset) return sendFile(res, asset.file, asset.type);
   if (req.method === "GET" && url.pathname === "/api/agent/events") return events(req, res, channelOf(url.searchParams.get("ch")));
   try {

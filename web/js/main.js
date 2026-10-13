@@ -25,6 +25,7 @@ import "./settings/mic.js";
 import "./settings/usage.js";
 import "./speech/tts.js";
 
+window.hanaseruLoaded = true; // the update check in index.html: the modules did load
 translatePage(); // the static markup; everything rendered later is translated where it is built
 applySettings();
 refreshStats();

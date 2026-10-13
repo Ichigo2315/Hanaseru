@@ -289,5 +289,30 @@
 </dialog>
 
 <script type="module" src="/js/main.js"></script>
+<script>
+// After an update the server that is still running may be an old one that doesn't serve /css and /js yet: the page
+// then has no styles and no scripts, so offer the restart here (old servers have /api/restart too).
+addEventListener("load", () => {
+  if (window.hanaseruLoaded) return;
+  fetch("/js/main.js", { method: "HEAD", cache: "no-store" }).then((r) => {
+    if (r.ok) return;
+    const bar = document.createElement("div");
+    bar.style.cssText = "position:fixed;inset:0 0 auto 0;z-index:99;padding:14px 18px;background:#2c4f8f;color:#fff;font:15px/1.6 system-ui,sans-serif";
+    bar.innerHTML = 'Hanaseru 已更新，需要重启本地服务 · 更新されました。サービスを再起動してください · Hanaseru was updated — restart the local service. '
+      + '<button type="button" style="margin-left:8px;padding:4px 14px;font:inherit;cursor:pointer">重启 · 再起動 · Restart</button>';
+    document.body.prepend(bar);
+    bar.querySelector("button").onclick = async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = "…";
+      try { await fetch("/api/restart", { method: "POST" }); } catch {}
+      for (let i = 0; i < 60; i++) {
+        await new Promise((res) => setTimeout(res, 500));
+        if (await fetch("/js/main.js", { method: "HEAD", cache: "no-store" }).then((x) => x.ok, () => false)) return location.reload();
+      }
+      bar.lastChild.replaceWith("从开始菜单重新打开 Hanaseru · スタートメニューから開き直してください · Open Hanaseru again from the Start menu.");
+    };
+  }, () => {});
+});
+</script>
 </body>
 </html>
