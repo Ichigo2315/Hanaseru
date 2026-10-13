@@ -1,4 +1,5 @@
 // 会话: free conversation with the AI on the server's study channel.
+import { t, tm } from "../core/i18n.js";
 import { api } from "../core/api.js";
 import { $, esc, toast } from "../core/dom.js";
 import { renderMarkdown } from "../core/markdown.js";
@@ -42,7 +43,7 @@ export function studyConnect() {
     b.done = false;
     studyBubble(b);
   });
-  st.es.onerror = () => { $("#st-typing").textContent = "与本地服务的连接中断，正在重连…"; };
+  st.es.onerror = () => { $("#st-typing").textContent = t("与本地服务的连接中断，正在重连…"); };
 }
 export function studyBubble(b) {
   const stick = nearBottom();
@@ -70,11 +71,11 @@ export function studyRender(full) {
   $("#st-title").textContent = shown ? (st.viewing?.title ?? st.messages.find((m) => m.role === "user")?.text ?? "").slice(0, 40) : "";
   $("#st-model").textContent = modelLabel(active ? s : st.viewing ? { engine: st.viewing.engine, model: st.viewing.model } : null, "study") + " ▾";
   const busy = active && (s.state === "busy" || s.state === "starting");
-  $("#st-typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ?? "思考中…")}` : "";
+  $("#st-typing").innerHTML = busy ? `<span class="dots"><i></i><i></i><i></i></span>${esc(s.status ? tm(s.status) : t("思考中…"))}` : "";
   $("#st-send").disabled = busy;
   $("#st-notice").innerHTML = active && s.error
-    ? `<div class="notice err">${esc(s.error)}${/log ?in/i.test(s.error) ? "<br>登录可能已过期：在「设置 → AI 引擎」里重新登录后再试。" : ""}</div>`
-    : !active && st.viewing ? `<div class="notice">这是 ${esc(fmtWhen(st.viewing.updatedAt))} 的对话（${esc(ENGINE_LABEL[st.viewing.engine] ?? "")}）。直接发消息就能接着聊。</div>` : "";
+    ? `<div class="notice err">${esc(tm(s.error))}${/log ?in/i.test(s.error) ? `<br>${t("登录可能已过期：在「设置 → AI 引擎」里重新登录后再试。")}` : ""}</div>`
+    : !active && st.viewing ? `<div class="notice">${t("这是 {0} 的对话（{1}）。直接发消息就能接着聊。", esc(fmtWhen(st.viewing.updatedAt)), esc(ENGINE_LABEL[st.viewing.engine] ?? ""))}</div>` : "";
 }
 export async function studyAsk(text) {
   text = text.trim();
@@ -117,7 +118,7 @@ export async function newStudyChat() {
   studyRender(true);
 }
 $("#st-new").onclick = async () => {
-  if (st.session?.state === "busy" && !confirm("AI 还在回答，确定开始新对话吗？")) return;
+  if (st.session?.state === "busy" && !confirm(t("AI 还在回答，确定开始新对话吗？"))) return;
   await newStudyChat();
 };
 $("#st-model").onclick = () => toggleModelPop($("#st-model-pop"), "study", "study");
@@ -134,9 +135,9 @@ document.addEventListener("click", async (e) => {
   b.disabled = true;
   try {
     await api("/api/cards/delete", { id: b.dataset.del });
-    toast("已从卡片库删除");
+    toast(t("已从卡片库删除"));
     refreshStats();
     const panel = b.closest("[data-review-cards]");
     if (panel) renderReviews(panel.dataset.reviewCards); // the chats update through their own events
-  } catch (err) { b.disabled = false; toast("删除失败：" + err.message); }
+  } catch (err) { b.disabled = false; toast(t("删除失败：") + err.message); }
 });

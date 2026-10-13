@@ -1,4 +1,5 @@
 // 卡组: filters, list / grid of cards, card detail dialog.
+import { paren, t } from "../core/i18n.js";
 import { api } from "../core/api.js";
 import { $, esc, safeHtml } from "../core/dom.js";
 import { STATE_NAMES, isDue, isStudy, sourceName, tagName, typeName, until } from "../core/labels.js";
@@ -13,7 +14,7 @@ export const cf = Object.fromEntries(FILTER_KEYS.map((k) => [k, ""]));
 Object.assign(cf, Object.fromEntries(Object.entries(store.get("cardFilters", {})).filter(([k]) => FILTER_KEYS.includes(k))));
 export let cardsTimer;
 export function fillCardFilters() {
-  const opts = (all, list, name, cur) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(name(v))}（${n}）</option>`).join("");
+  const opts = (all, list, name, cur) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(name(v))}${paren(n)}</option>`).join("");
   const interviews = facets.sources.filter(([s]) => s.startsWith("interview:"));
   const studies = facets.sources.filter(([s]) => s.startsWith("study:"));
   const group = (key, list) => (list.length ? [[key, list.reduce((a, [, n]) => a + n, 0)]] : []);
@@ -25,11 +26,11 @@ export function fillCardFilters() {
   const total = facets.types.reduce((a, [, n]) => a + n, 0);
   const chip = (k, v, label, n, style = "") =>
     `<button type="button" class="fchip${style ? " typed" : ""}" data-k="${k}" data-v="${esc(v)}"${style ? ` style="${style}"` : ""}>${esc(label)}<span class="n">${n}</span></button>`;
-  $("#f-source").innerHTML = '<span class="row-label">来源</span>' + chip("source", "", "全部", total) +
-    srcList.map(([v, n]) => chip("source", v, v === "interview" ? "全部面试" : v === "study" ? "自由会话" : sourceName(v), n)).join("");
-  $("#f-type").innerHTML = '<span class="row-label">类型</span>' + chip("type", "", "全部", total) +
+  $("#f-source").innerHTML = `<span class="row-label">${t("来源")}</span>` + chip("source", "", t("全部"), total) +
+    srcList.map(([v, n]) => chip("source", v, v === "interview" ? t("全部面试") : v === "study" ? t("自由会话") : sourceName(v), n)).join("");
+  $("#f-type").innerHTML = `<span class="row-label">${t("类型")}</span>` + chip("type", "", t("全部"), total) +
     facets.types.map(([v, n]) => chip("type", v, typeName(v), n, typeVar({ type: v }))).join("");
-  $("#f-tag").innerHTML = opts("全部标签", facets.tags, tagName, cf.tag);
+  $("#f-tag").innerHTML = opts(t("全部标签"), facets.tags, tagName, cf.tag);
   $("#f-state").value = cf.state;
   $("#f-q").value = cf.q;
   syncFilterUi();
@@ -74,10 +75,10 @@ export function renderCardResults() {
   for (const b of $("#seg-view").children) b.setAttribute("aria-pressed", String(b.dataset.v === cardView));
   const list = $("#card-list");
   list.className = cardView === "grid" ? "card-grid" : "card-list";
-  $("#card-count").textContent = `${shownCards.length} 张卡片`;
+  $("#card-count").textContent = t("{0} 张卡片", shownCards.length);
   list.innerHTML = shownCards.length
     ? shownCards.map(cardView === "grid" ? cardTile : cardItem).join("")
-    : '<div class="empty" style="grid-column:1/-1"><b>没有找到卡片</b>换个关键词或筛选条件试试。</div>';
+    : `<div class="empty" style="grid-column:1/-1"><b>${t("没有找到卡片")}</b>${t("换个关键词或筛选条件试试。")}</div>`;
 }
 $("#seg-view").onclick = (e) => {
   const b = e.target.closest("button[data-v]");
@@ -90,16 +91,16 @@ export const typeVar = (c) => `--type: var(--t-${esc(c.type ?? "card")}, var(--f
 export const typeTag = (c) => `<span class="type-tag">${esc(typeName(c.type ?? "card"))}</span>`;
 export function cardStatus(c) {
   const st = isStudy(c) ? c.srs.state : -1;
-  const [cls, label, title] = st < 0 ? ["browse", "仅浏览", "只浏览，不进入复习"] : st === 0 ? ["new", "新卡"] : isDue(c) ? ["due", "到期"]
-    : [st === 2 ? "review" : "learning", `${STATE_NAMES[st]} · ${until(c.srs.due)}后`];
-  return (c.reviewed === false ? '<span class="chip unreviewed" title="这张卡还没有人工校对">未校对</span>' : "") +
+  const [cls, label, title] = st < 0 ? ["browse", t("仅浏览"), t("只浏览，不进入复习")] : st === 0 ? ["new", t("新卡")] : isDue(c) ? ["due", t("到期")]
+    : [st === 2 ? "review" : "learning", t("{0} · {1}后", STATE_NAMES[st], until(c.srs.due))];
+  return (c.reviewed === false ? `<span class="chip unreviewed" title="${t("这张卡还没有人工校对")}">${t("未校对")}</span>` : "") +
     `<span class="status st-${cls}"${title ? ` title="${title}"` : ""}>${label}</span>`;
 }
 export function cardDetails(c) {
-  return `<div class="prompt-line"><span class="section-label">提示　</span>${esc(c.prompt ?? "")}</div>
+  return `<div class="prompt-line"><span class="section-label">${t("提示")}　</span>${esc(c.prompt ?? "")}</div>
     ${answerHtml(c, { headword: false })}
     ${c.meaning_en ? `<div class="muted" style="font-size:13px" lang="en">EN: ${esc(c.meaning_en)}</div>` : ""}
-    <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}<span class="chip">${esc(c.id)}</span>${/^https?:\/\//.test(c.source_url ?? "") ? `<a class="chip" href="${esc(c.source_url)}" target="_blank" rel="noopener">来源</a>` : ""}</div>`;
+    <div class="chips">${speakBtn(c.jp, "sm")}<span class="chip">${esc(sourceName(c.source))}</span>${(c.tags ?? []).map((tag) => `<span class="chip">${esc(tagName(tag))}</span>`).join("")}<span class="chip">${esc(c.id)}</span>${/^https?:\/\//.test(c.source_url ?? "") ? `<a class="chip" href="${esc(c.source_url)}" target="_blank" rel="noopener">${t("来源")}</a>` : ""}</div>`;
 }
 export function cardItem(c) {
   return `<details class="item" style="${typeVar(c)}">
@@ -137,8 +138,8 @@ export function openCard(i) {
   d.scrollTop = 0;
 }
 $("#card-list").addEventListener("click", (e) => {
-  const t = e.target.closest(".tile");
-  if (t) openCard(Number(t.dataset.i));
+  const tile = e.target.closest(".tile");
+  if (tile) openCard(Number(tile.dataset.i));
 });
 $("#cd-prev").onclick = () => openCard(detailIndex - 1);
 $("#cd-next").onclick = () => openCard(detailIndex + 1);

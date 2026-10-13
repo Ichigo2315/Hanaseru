@@ -1,4 +1,5 @@
 // 复盘: list of interviews, review document with its cards and recorded answers.
+import { t } from "../core/i18n.js";
 import { api } from "../core/api.js";
 import { $, esc, safeHtml } from "../core/dom.js";
 import { renderMarkdown } from "../core/markdown.js";
@@ -14,10 +15,10 @@ export function renderReviewDoc(md, cards, id) {
   if (!cards?.length) return renderMarkdown(md);
   const panel = `<section class="review-cards" data-review-cards="${esc(id)}">
       <div class="review-cards-head">
-        <h2>知识卡片 <small>${cards.length} 张，已在卡片库里</small></h2>
+        <h2>${t("知识卡片")} <small>${t("{0} 张，已在卡片库里", cards.length)}</small></h2>
         <div class="review-cards-actions">
-          <button class="btn primary" type="button" data-practice="${esc(id)}">练这些卡片</button>
-          <button class="btn" type="button" data-browse="${esc(id)}">在卡组里查看</button>
+          <button class="btn primary" type="button" data-practice="${esc(id)}">${t("练这些卡片")}</button>
+          <button class="btn" type="button" data-browse="${esc(id)}">${t("在卡组里查看")}</button>
         </div>
       </div>
       <div class="study-cards">${cards.map(studyCardHtml).join("")}</div>
@@ -50,7 +51,7 @@ export async function renderReviews(id) {
   if (!list.length) {
     wrap.classList.remove("reading");
     $("#iv-list").innerHTML = "";
-    $("#doc").innerHTML = '<div class="empty"><b>还没有面试记录</b>在「<a href="#interview">面试</a>」页做一场模拟面试，结束后会自动复盘，复盘就会出现在这里。</div>';
+    $("#doc").innerHTML = `<div class="empty"><b>${t("还没有面试记录")}</b>${t("在「")}<a href="#interview">${t("面试")}</a>${t("」页做一场模拟面试，结束后会自动复盘，复盘就会出现在这里。")}</div>`;
     return;
   }
   const wide = matchMedia("(min-width: 721px)").matches;
@@ -59,7 +60,7 @@ export async function renderReviews(id) {
   $("#iv-list").innerHTML = list.map((i) => `
     <a href="#reviews/${encodeURIComponent(i.id)}" ${i.id === current ? 'aria-current="page"' : ""}>
       <span class="t">${safeHtml(i.title.replace(/^面试复盘[:：]\s*/, ""))}</span>
-      <span class="s">${esc(i.id)} · ${i.hasReview ? `${i.cards} 张卡` : "未复盘"}</span>
+      <span class="s">${esc(i.id)} · ${i.hasReview ? t("{0} 张卡", i.cards) : t("未复盘")}</span>
     </a>`).join("");
   const doc = $("#doc");
   if (!current) { doc.innerHTML = ""; return; }
@@ -68,7 +69,7 @@ export async function renderReviews(id) {
     const { markdown, cards } = await api(`/api/interviews/${encodeURIComponent(current)}/review`);
     doc.innerHTML = renderReviewDoc(markdown, cards, current);
   } catch {
-    doc.innerHTML = `<div class="empty"><b>这场面试还没有复盘</b>在 Claude Code 里运行 <code>/review ${esc(current)}</code> 生成复盘。</div>`;
+    doc.innerHTML = `<div class="empty"><b>${t("这场面试还没有复盘")}</b>${t("在 Claude Code 里运行")} <code>/review ${esc(current)}</code> ${t("生成复盘。")}</div>`;
   }
   const list2 = await recs;
   if (list2.length) doc.insertAdjacentHTML("beforeend", recordingsHtml(list2));
@@ -76,7 +77,7 @@ export async function renderReviews(id) {
 }
 export function recordingsHtml(list) {
   const total = list.reduce((a, r) => a + (Number(r.seconds) || 0), 0);
-  return `<section class="rec-list"><h2>回答录音<small>${list.length} 段 · 共 ${mmss(total)}</small></h2>`
+  return `<section class="rec-list"><h2>${t("回答录音")}<small>${t("{0} 段 · 共 {1}", list.length, mmss(total))}</small></h2>`
     + list.map((r, i) => {
       const q = japaneseOnly(r.question ?? "").replace(/\s+/g, " ").trim();
       return `<div class="rec-item">

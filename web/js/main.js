@@ -1,5 +1,6 @@
 // Entry point: loads every module (each wires its own part of the page) and starts the app.
 import { route } from "./app/router.js";
+import { translatePage } from "./core/i18n.js";
 import { api } from "./core/api.js";
 import { checkServer } from "./core/server.js";
 import { applySettings } from "./core/settings.js";
@@ -24,6 +25,7 @@ import "./settings/mic.js";
 import "./settings/usage.js";
 import "./speech/tts.js";
 
+translatePage(); // the static markup; everything rendered later is translated where it is built
 applySettings();
 refreshStats();
 loadAgentSettings().then(() => loadEngines()).catch(() => {}); // shows the "connect an AI" banner for a fresh install

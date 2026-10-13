@@ -1,11 +1,12 @@
 // Small player for recorded answers.
+import { t } from "../core/i18n.js";
 import { esc, toast } from "../core/dom.js";
 import { ttsStop } from "../speech/tts.js";
 
 // Recordings of answers: a small player (MediaRecorder files often report no duration, so the length
 // recorded at the time is used for the progress bar).
 export function audioPlayer(a) {
-  return `<span class="aplay" data-src="${esc(a.url)}" data-seconds="${Number(a.seconds) || 0}"><button type="button" aria-label="播放录音">▶</button><i class="aplay-bar"><b></b></i><span class="aplay-t">${mmss(a.seconds)}</span></span>`;
+  return `<span class="aplay" data-src="${esc(a.url)}" data-seconds="${Number(a.seconds) || 0}"><button type="button" aria-label="${t("播放录音")}">▶</button><i class="aplay-bar"><b></b></i><span class="aplay-t">${mmss(a.seconds)}</span></span>`;
 }
 export function mmss(s) { s = Math.max(0, Number(s) || 0); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
 export let player = null; // { audio, el }
@@ -34,5 +35,5 @@ document.addEventListener("click", (e) => {
   a.onplay = () => { btn.textContent = "❚❚"; };
   a.onpause = () => { btn.textContent = "▶"; };
   a.onended = a.onerror = () => { if (player?.audio === a) stopPlayer(); };
-  a.play().catch((err) => { toast("播放失败：" + err.message); stopPlayer(); });
+  a.play().catch((err) => { toast(t("播放失败：") + err.message); stopPlayer(); });
 });

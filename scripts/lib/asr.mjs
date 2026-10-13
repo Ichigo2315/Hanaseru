@@ -214,8 +214,8 @@ process.on("exit", () => whisper.child?.kill());
 let queue = Promise.resolve(); // whisper-server handles one request at a time anyway
 async function transcribeWhisper(wav, lang, prompt, model = pickModel(loadAsrSettings().whisper.model)) {
   const bin = findServer();
-  if (!bin) throw Object.assign(new Error("还没有安装本机 Whisper：在仓库目录运行 npm run whisper-setup"), { status: 409 });
-  if (!model) throw Object.assign(new Error("没有找到 Whisper 模型：运行 npm run whisper-setup 下载"), { status: 409 });
+  if (!bin) throw Object.assign(new Error("还没有安装本机 Whisper：设置 → 语音输入 → 本机 Whisper → 一键安装"), { status: 409 });
+  if (!model) throw Object.assign(new Error("没有找到 Whisper 模型：在 设置 → 语音输入 → 本机 Whisper 里下载"), { status: 409 });
   const run = queue.then(async () => {
     const t = Date.now();
     await whisper.ensure(bin, model);

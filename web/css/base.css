@@ -57,3 +57,7 @@ rt { font-size: 0.5em; color: var(--rt); font-weight: 400; letter-spacing: 0; us
 rp { display: none; }
 .no-furigana rt { visibility: hidden; }
 .no-furigana ruby:hover rt, .no-furigana ruby:focus rt { visibility: visible; }
+
+/* Interface font follows the UI language (content keeps its own lang attributes). */
+:root:lang(ja) { --font-zh: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif; }
+:root:lang(en) { --font-zh: system-ui, "Segoe UI", -apple-system, "Helvetica Neue", Arial, "Microsoft YaHei UI", "PingFang SC", sans-serif; }

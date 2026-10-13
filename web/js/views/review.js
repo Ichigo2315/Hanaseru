@@ -1,4 +1,5 @@
 // 复习: spaced-repetition sessions (setup, card, grading, undo).
+import { paren, t } from "../core/i18n.js";
 import { api } from "../core/api.js";
 import { $, esc, toast } from "../core/dom.js";
 import { RATING_KEYS, RATING_NAMES, sourceName, tagName, typeName, until } from "../core/labels.js";
@@ -15,20 +16,20 @@ export const scopeParams = (scope) => {
   return p;
 };
 export function scopeOptions() {
-  const opt = (v, label, n) => `<option value="${esc(v)}"${v === rv.scope ? " selected" : ""}>${esc(label)}${n != null ? `（${n}）` : ""}</option>`;
+  const opt = (v, label, n) => `<option value="${esc(v)}"${v === rv.scope ? " selected" : ""}>${esc(label)}${n != null ? paren(n) : ""}</option>`;
   const interviews = facets.sources.filter(([s]) => s.startsWith("interview:"));
   const interviewTotal = interviews.reduce((a, [, n]) => a + n, 0);
   return [
-    opt("", "全部卡片"),
-    `<optgroup label="来源">`,
-    interviewTotal ? opt("source:interview", "全部面试卡片", interviewTotal) : "",
-    ...(() => { const n = facets.sources.filter(([s]) => s.startsWith("study:")).reduce((a, [, c]) => a + c, 0); return n ? [opt("source:study", "全部会话卡片", n)] : []; })(),
+    opt("", t("全部卡片")),
+    `<optgroup label="${t("来源")}">`,
+    interviewTotal ? opt("source:interview", t("全部面试卡片"), interviewTotal) : "",
+    ...(() => { const n = facets.sources.filter(([s]) => s.startsWith("study:")).reduce((a, [, c]) => a + c, 0); return n ? [opt("source:study", t("全部会话卡片"), n)] : []; })(),
     ...facets.sources.filter(([s]) => s.startsWith("deck:")).map(([s, n]) => opt("source:" + s, sourceName(s), n)),
     ...interviews.map(([s, n]) => opt("source:" + s, sourceName(s), n)),
-    `</optgroup><optgroup label="类型">`,
-    ...facets.types.map(([t, n]) => opt("type:" + t, typeName(t), n)),
-    `</optgroup><optgroup label="标签">`,
-    ...facets.tags.map(([t, n]) => opt("tag:" + t, tagName(t), n)),
+    `</optgroup><optgroup label="${t("类型")}">`,
+    ...facets.types.map(([k, n]) => opt("type:" + k, typeName(k), n)),
+    `</optgroup><optgroup label="${t("标签")}">`,
+    ...facets.tags.map(([k, n]) => opt("tag:" + k, tagName(k), n)),
     `</optgroup>`,
   ].join("");
 }
@@ -40,25 +41,25 @@ export async function renderSetup() {
   p.set("limit", 1000); p.set("new", 0);
   const due = await api("/api/due?" + p);
   const s = lastStats ?? (await refreshStats());
-  const next = s?.nextDue ? `下一张卡 ${until(s.nextDue)}后到期` : "";
+  const next = s?.nextDue ? t("下一张卡 {0}后到期", until(s.nextDue)) : "";
   el.innerHTML = `
     <div class="setup">
       <div class="big-stats">
-        <div class="due${due.dueCount ? " has" : ""}"><b>${due.dueCount}</b><span>到期复习</span></div>
-        <div class="new"><b>${due.newCount}</b><span>未学新卡</span></div>
-        <div><b>${s?.reviewedToday ?? 0}</b><span>今天已复习</span></div>
+        <div class="due${due.dueCount ? " has" : ""}"><b>${due.dueCount}</b><span>${t("到期复习")}</span></div>
+        <div class="new"><b>${due.newCount}</b><span>${t("未学新卡")}</span></div>
+        <div><b>${s?.reviewedToday ?? 0}</b><span>${t("今天已复习")}</span></div>
       </div>
       <div class="setup-fields">
-        <label class="field">范围<select id="rv-scope">${scopeOptions()}</select></label>
-        <label class="field">新卡<input type="number" id="rv-new" min="0" max="100" value="${rv.newLimit}"></label>
-        <label class="field">本轮上限<input type="number" id="rv-limit" min="1" max="200" value="${rv.limit}"></label>
+        <label class="field">${t("范围")}<select id="rv-scope">${scopeOptions()}</select></label>
+        <label class="field">${t("新卡")}<input type="number" id="rv-new" min="0" max="100" value="${rv.newLimit}"></label>
+        <label class="field">${t("本轮上限")}<input type="number" id="rv-limit" min="1" max="200" value="${rv.limit}"></label>
       </div>
       <div class="setup-foot">
-        <span class="muted" style="font-size:13px">${due.dueCount ? "先复习到期卡，再学新卡。" : next || "没有到期的卡，可以学几张新卡。"}</span>
-        <button class="btn primary" id="rv-start">开始复习 <kbd style="margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Enter</kbd></button>
+        <span class="muted" style="font-size:13px">${due.dueCount ? t("先复习到期卡，再学新卡。") : next || t("没有到期的卡，可以学几张新卡。")}</span>
+        <button class="btn primary" id="rv-start">${t("开始复习")} <kbd style="margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Enter</kbd></button>
       </div>
     </div>
-    <p class="keys"><span><kbd>Space</kbd> 翻面</span><span><kbd>1</kbd>–<kbd>4</kbd> 评分</span><span><kbd>R</kbd> 朗读</span><span><kbd>E</kbd> 朗读例句</span><span><kbd>F</kbd> 注音</span><span><kbd>Z</kbd> 撤销</span></p>`;
+    <p class="keys"><span><kbd>Space</kbd> ${t("翻面")}</span><span><kbd>1</kbd>–<kbd>4</kbd> ${t("评分")}</span><span><kbd>R</kbd> ${t("朗读")}</span><span><kbd>E</kbd> ${t("朗读例句")}</span><span><kbd>F</kbd> ${t("注音")}</span><span><kbd>Z</kbd> ${t("撤销")}</span></p>`;
   $("#rv-scope").onchange = (e) => { rv.scope = e.target.value; store.set("scope", rv.scope); renderSetup(); };
   $("#rv-new").onchange = (e) => { rv.newLimit = Math.max(0, Number(e.target.value) || 0); store.set("newLimit", rv.newLimit); };
   $("#rv-limit").onchange = (e) => { rv.limit = Math.max(1, Number(e.target.value) || 20); store.set("limit", rv.limit); };
@@ -68,7 +69,7 @@ export async function startSession() {
   const p = scopeParams(rv.scope);
   p.set("limit", rv.limit); p.set("new", rv.newLimit);
   const data = await api("/api/due?" + p);
-  if (!data.cards.length) { toast("这个范围里没有要复习的卡"); return; }
+  if (!data.cards.length) { toast(t("这个范围里没有要复习的卡")); return; }
   Object.assign(rv, { view: "session", queue: data.cards, flipped: false, tally: { again: 0, hard: 0, good: 0, easy: 0 }, history: [], total: data.cards.length });
   renderCard();
 }
@@ -80,24 +81,24 @@ export function renderCard() {
   const left = rv.queue.length;
   const isNew = c.srs.state === 0;
   el.innerHTML = `
-    <div class="progress"><span>已答 ${done}</span><div class="bar"><i style="width:${(100 * done) / (done + left)}%"></i></div><span>剩余 ${left}</span></div>
+    <div class="progress"><span>${t("已答 {0}", done)}</span><div class="bar"><i style="width:${(100 * done) / (done + left)}%"></i></div><span>${t("剩余 {0}", left)}</span></div>
     <article class="card">
       <div class="card-meta">
         ${isNew ? '<span class="chip new">NEW</span>' : ""}
         <span class="chip">${esc(typeName(c.type ?? "card"))}</span>
-        ${(c.tags ?? []).map((t) => `<span class="chip">${esc(tagName(t))}</span>`).join("")}
+        ${(c.tags ?? []).map((tag) => `<span class="chip">${esc(tagName(tag))}</span>`).join("")}
         <span class="src">${esc(sourceName(c.source))}</span>
       </div>
       <div class="prompt">${esc(c.prompt ?? c.meaning)}</div>
       ${rv.flipped ? `<div class="answer">${answerHtml(c)}</div>`
-        : `<div class="say-hint">先用日语说出来（整句更好），再翻面对答案。</div>
-           <div class="flip-row"><button class="btn primary" id="rv-flip">显示答案 <kbd style="margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Space</kbd></button></div>`}
+        : `<div class="say-hint">${t("先用日语说出来（整句更好），再翻面对答案。")}</div>
+           <div class="flip-row"><button class="btn primary" id="rv-flip">${t("显示答案")} <kbd style="margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Space</kbd></button></div>`}
     </article>
     ${rv.flipped ? `<div class="grades">${RATING_KEYS.map((r, i) => `
       <button class="grade" data-r="${r}"><b>${RATING_NAMES[r]}</b><small>${until(c.next[r])}</small><kbd>${i + 1}</kbd></button>`).join("")}</div>` : ""}
     <div class="session-foot">
-      <button class="link-btn" id="rv-undo" ${rv.history.length ? "" : "disabled"}>撤销上一张</button>
-      <button class="link-btn" id="rv-quit">结束本轮</button>
+      <button class="link-btn" id="rv-undo" ${rv.history.length ? "" : "disabled"}>${t("撤销上一张")}</button>
+      <button class="link-btn" id="rv-quit">${t("结束本轮")}</button>
     </div>`;
   $("#rv-flip")?.addEventListener("click", flip);
   el.querySelectorAll(".grade").forEach((b) => (b.onclick = () => grade(b.dataset.r)));
@@ -126,7 +127,7 @@ export async function grade(rating) {
     rv.flipped = false;
     renderCard();
     refreshStats();
-  } catch (e) { toast("评分失败：" + e.message); }
+  } catch (e) { toast(t("评分失败：") + e.message); }
   finally { busy = false; }
 }
 export async function undo() {
@@ -145,7 +146,7 @@ export async function undo() {
     rv.flipped = true;
     renderCard();
     refreshStats();
-  } catch (e) { toast("无法撤销：" + e.message); }
+  } catch (e) { toast(t("无法撤销：") + e.message); }
   finally { busy = false; }
 }
 export async function renderDone() {
@@ -154,12 +155,12 @@ export async function renderDone() {
   const n = rv.history.length;
   $("#view-review").innerHTML = `
     <div class="setup done">
-      <div><h2 lang="ja">お疲れさまでした</h2><div class="muted">本轮答了 ${n} 次${rv.queue.length ? `，还有 ${rv.queue.length} 张没答` : ""}</div></div>
+      <div><h2 lang="ja">お疲れさまでした</h2><div class="muted">${t("本轮答了 {0} 次{1}", n, rv.queue.length ? t("，还有 {0} 张没答", rv.queue.length) : "")}</div></div>
       <div class="tally">${RATING_KEYS.map((r) => `<div><b style="color:var(--${r})">${rv.tally[r] ?? 0}</b><span class="muted">${RATING_NAMES[r]}</span></div>`).join("")}</div>
-      <div class="muted" style="font-size:13px">${s?.due ? `还有 ${s.due} 张到期` : s?.nextDue ? `下一张卡 ${until(s.nextDue)}后到期` : ""}</div>
+      <div class="muted" style="font-size:13px">${s?.due ? t("还有 {0} 张到期", s.due) : s?.nextDue ? t("下一张卡 {0}后到期", until(s.nextDue)) : ""}</div>
       <div class="setup-foot" style="justify-content:center">
-        <button class="btn" id="rv-undo2" ${n ? "" : "disabled"}>撤销上一张</button>
-        <button class="btn primary" id="rv-again">再来一轮</button>
+        <button class="btn" id="rv-undo2" ${n ? "" : "disabled"}>${t("撤销上一张")}</button>
+        <button class="btn primary" id="rv-again">${t("再来一轮")}</button>
       </div>
     </div>`;
   $("#rv-again").onclick = renderSetup;

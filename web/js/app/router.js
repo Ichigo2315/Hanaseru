@@ -1,4 +1,5 @@
 // Hash routing between the views (#review, #cards, #interview, #study, #reviews, #settings) and global keys.
+import { t } from "../core/i18n.js";
 import { $, esc } from "../core/dom.js";
 import { RATING_KEYS } from "../core/labels.js";
 import { setSetting, settings, store } from "../core/settings.js";
@@ -35,7 +36,7 @@ export async function route() {
     else if (view === "cards") { resetFacets(); await renderCards(); }
     else await renderReviews(rest.length ? decodeURIComponent(rest.join("/")) : null);
   } catch (e) {
-    $("#view-" + view).innerHTML = `<div class="empty"><b>连接不到本地服务</b>从开始菜单 / 启动台打开 Hanaseru（会自动启动服务），再刷新页面。<br><small>${esc(e.message)}</small></div>`;
+    $("#view-" + view).innerHTML = `<div class="empty"><b>${t("连接不到本地服务")}</b>${t("从开始菜单 / 启动台打开 Hanaseru（会自动启动服务），再刷新页面。")}<br><small>${esc(e.message)}</small></div>`;
   }
 }
 window.addEventListener("hashchange", route);

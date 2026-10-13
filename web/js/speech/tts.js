@@ -1,4 +1,5 @@
 // Speech output: the browser's Japanese voices and the interviewer's voice (browser / OpenAI / none).
+import { t } from "../core/i18n.js";
 import { api } from "../core/api.js";
 import { $, SPEAKER, esc, toast } from "../core/dom.js";
 import { setSetting, settings } from "../core/settings.js";
@@ -17,9 +18,9 @@ export const jaVoices = () => (synth ? synth.getVoices().filter((v) => /^ja(-|_|
 export function fillVoices() {
   const voices = jaVoices();
   const sel = $("#set-voice");
-  sel.innerHTML = '<option value="">自动</option>' + voices.map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join("");
+  sel.innerHTML = `<option value="">${t("自动")}</option>` + voices.map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join("");
   sel.value = voices.some((v) => v.voiceURI === settings.voice) ? settings.voice : "";
-  $("#voice-hint").textContent = !synth ? "此浏览器不支持朗读" : voices.length ? "" : "未找到日语语音，请在系统设置里添加日语语音包";
+  $("#voice-hint").textContent = !synth ? t("此浏览器不支持朗读") : voices.length ? "" : t("未找到日语语音，请在系统设置里添加日语语音包");
 }
 if (synth) synth.onvoiceschanged = () => { if (!$("#view-settings").hidden) { fillVoices(); renderTtsSettings(); } updateListenUi(); };
 // The chosen voice, else the best one: Edge's online "Natural" voices (Nanami, Keita), then Google's.
@@ -60,10 +61,10 @@ export function ttsStop() {
   synth?.cancel();
 }
 export function ttsSay(text) {
-  const t = String(text ?? "").trim();
-  if (!t) return ttsChain;
+  const said = String(text ?? "").trim();
+  if (!said) return ttsChain;
   const g = ttsGen;
-  ttsChain = ttsChain.then(() => (g === ttsGen ? speakOnce(t, g) : null)).catch(() => {});
+  ttsChain = ttsChain.then(() => (g === ttsGen ? speakOnce(said, g) : null)).catch(() => {});
   return ttsChain;
 }
 export async function speakOnce(text, g) {
@@ -74,7 +75,7 @@ export async function speakOnce(text, g) {
   try {
     if (src === "openai") await speakOpenAI(text, g);
     else await speakBrowser(text);
-  } catch (e) { toast("朗读失败：" + e.message); }
+  } catch (e) { toast(t("朗读失败：") + e.message); }
   finally { ttsBusy = false; voiceUi(); }
 }
 export function speakBrowser(text) {
@@ -127,24 +128,24 @@ export async function renderTtsSettings() {
   const box = $("#tts-detail");
   if (settings.tts === "browser") {
     const v = pickVoice();
-    box.innerHTML = !synth ? '<div class="notice err">此浏览器不支持朗读，换成 OpenAI 或「不朗读」。</div>'
-      : !v ? `<div class="notice err">没有找到日语语音。${/Mac/.test(navigator.platform) ? "macOS 自带日语语音（Kyoko 等）：在「系统设置 → 辅助功能 → 朗读内容 → 系统语音」里下载。" : "Windows：在「设置 → 时间和语言 → 语音 → 添加语音」里添加日语。"}或者用 Edge 浏览器打开（自带在线日语语音），或换成 OpenAI。没有声音时面试官的话只显示文字。</div><div class="asr-line"><button type="button" class="btn" id="tts-os">打开系统语音设置</button></div>`
-      : `<p>现在用：<b>${esc(v.name)}</b>（上面「日语语音」可以换）。${/natural|online/i.test(v.name) ? "" : "用 <b>Edge</b> 浏览器打开 Hanaseru 会有微软的在线「自然」语音（Nanami、Keita 等），比系统自带的自然得多。"}</p>`;
+    box.innerHTML = !synth ? `<div class="notice err">${t("此浏览器不支持朗读，换成 OpenAI 或「不朗读」。")}</div>`
+      : !v ? `<div class="notice err">${t("没有找到日语语音。{0}或者用 Edge 浏览器打开（自带在线日语语音），或换成 OpenAI。没有声音时面试官的话只显示文字。", /Mac/.test(navigator.platform) ? t("macOS 自带日语语音（Kyoko 等）：在「系统设置 → 辅助功能 → 朗读内容 → 系统语音」里下载。") : t("Windows：在「设置 → 时间和语言 → 语音 → 添加语音」里添加日语。"))}</div><div class="asr-line"><button type="button" class="btn" id="tts-os">${t("打开系统语音设置")}</button></div>`
+      : `<p>${t("现在用：")}<b>${esc(v.name)}</b>${t("（上面「日语语音」可以换）。{0}", /natural|online/i.test(v.name) ? "" : `${t("用")} <b>Edge</b> ${t("浏览器打开 Hanaseru 会有微软的在线「自然」语音（Nanami、Keita 等），比系统自带的自然得多。")}`)}</p>`;
   } else if (settings.tts === "openai") {
     if (!ttsInfo) ttsInfo = await api("/api/tts").catch(() => ({ models: ["gpt-4o-mini-tts"], voices: ["coral"] }));
     const hasKey = asr.openaiStatus?.hasKey;
-    box.innerHTML = (hasKey ? "" : '<div class="notice err">还没有 OpenAI API key：在上面「语音输入 → 语音识别引擎 → OpenAI」里填写（同一个 key），之前面试官的话只显示文字。</div>')
-      + `<p><b>最自然</b>，gpt-4o-mini-tts 会按“日企面试官、沉稳礼貌”的口吻读。<b>按字数计费</b>，一场 45 分钟面试的面试官台词约几美分；同一句重听不会再计费。</p>
-      <div class="asr-line">模型 <select id="tts-model">${ttsInfo.models.map((m) => `<option${m === settings.ttsModel ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>
-      声音 <select id="tts-voice">${ttsInfo.voices.map((m) => `<option${m === settings.ttsVoice ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>`;
+    box.innerHTML = (hasKey ? "" : `<div class="notice err">${t("还没有 OpenAI API key：在上面「语音输入 → 语音识别引擎 → OpenAI」里填写（同一个 key），之前面试官的话只显示文字。")}</div>`)
+      + `<p><b>${t("最自然")}</b>${t("，gpt-4o-mini-tts 会按“日企面试官、沉稳礼貌”的口吻读。")}<b>${t("按字数计费")}</b>${t("，一场 45 分钟面试的面试官台词约几美分；同一句重听不会再计费。")}</p>
+      <div class="asr-line">${t("模型")} <select id="tts-model">${ttsInfo.models.map((m) => `<option${m === settings.ttsModel ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>
+      ${t("声音")} <select id="tts-voice">${ttsInfo.voices.map((m) => `<option${m === settings.ttsVoice ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></div>`;
     $("#tts-model").onchange = (e) => setSetting("ttsModel", e.target.value);
     $("#tts-voice").onchange = (e) => setSetting("ttsVoice", e.target.value);
   } else {
-    box.innerHTML = "<p>面试官的话只显示文字。语音面试照常可以用（你说、它听），但「只听不看」需要有声音。</p>";
+    box.innerHTML = `<p>${t("面试官的话只显示文字。语音面试照常可以用（你说、它听），但「只听不看」需要有声音。")}</p>`;
   }
   $("#tts-os")?.addEventListener("click", () => api("/api/os/speech-settings", {}).catch((e) => toast(e.message)));
   if (ttsSource()) {
-    box.insertAdjacentHTML("beforeend", '<div class="asr-line"><button class="btn" type="button" id="tts-test">试听</button><span class="help">用现在的设置读一句面试开场白</span></div>');
+    box.insertAdjacentHTML("beforeend", `<div class="asr-line"><button class="btn" type="button" id="tts-test">${t("试听")}</button><span class="help">${t("用现在的设置读一句面试开场白")}</span></div>`);
     $("#tts-test").onclick = () => { ttsStop(); ttsSay(TTS_SAMPLE); };
   }
 }
@@ -152,4 +153,4 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-speak]");
   if (b) { e.preventDefault(); e.stopPropagation(); speak(b.dataset.speak); }
 });
-export const speakBtn = (text, cls = "") => `<button class="speak ${cls}" data-speak="${esc(text)}" title="朗读" aria-label="朗读">${SPEAKER}</button>`;
+export const speakBtn = (text, cls = "") => `<button class="speak ${cls}" data-speak="${esc(text)}" title="${t("朗读")}" aria-label="${t("朗读")}">${SPEAKER}</button>`;

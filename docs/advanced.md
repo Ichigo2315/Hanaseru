@@ -93,4 +93,18 @@ Codex：直接说「面试 SEGA 45分钟」「练卡片」，`AGENTS.md` 会指�
 | `web/js/interview/` | 面试对话、语音面试、只听不看 |
 | `web/js/settings/` | 设置页的各部分 |
 | `web/js/speech/`、`web/js/voice/` | 朗读；录音和语音识别 |
+| `web/js/i18n/` | 界面的日语、英语翻译 |
 | `workflows/` | AI 的工作流（面试、复盘、调研、出题、自由会话） |
+
+## 界面翻译
+
+界面文字在代码里写中文原文，用 `t()` 包起来（`web/js/core/i18n.js`），例如 `t("已用 {0}%", used)`。日语和英语在 `web/js/i18n/ja.js`、`en.js`，以中文原文为键。`index.html` 里的静态文字和 title / placeholder 在加载时按原文替换（`translate="no"` 的元素除外）；服务器返回的报错和状态经过 `tm()` 翻译（整句，或「前缀：细节」的前缀）。没有翻译的键显示中文原文。
+
+改了界面文字以后：
+
+```bash
+node scripts/i18n-extract.mjs            # 列出 ja.js / en.js 里还缺的键（需要开发依赖 acorn：npm install）
+node scripts/i18n-extract.mjs --unused   # 已经用不到的翻译
+```
+
+AI 的讲解语言跟随「我的资料 → 母语」；卡片内容（中文释义）不随界面语言变化。

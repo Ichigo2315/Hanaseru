@@ -1,4 +1,5 @@
 // Per-browser settings (localStorage): theme, furigana, voices, mic…; applySettings() reflects them in the page.
+import { UI_LANGS, setUiLang, t, uiLangSetting } from "./i18n.js";
 import { $ } from "./dom.js";
 
 export const store = {
@@ -36,6 +37,9 @@ export function applySettings() {
 export function setSetting(k, v) { settings[k] = v; store.set(k, v); applySettings(); }
 $("#btn-furigana").onclick = () => setSetting("furigana", !settings.furigana);
 $("#btn-settings").onclick = () => { location.hash = "#settings"; };
+// Interface language: changing it reloads the page.
+$("#set-ui-lang").innerHTML = Object.entries(UI_LANGS).map(([v, name]) => `<option value="${v}"${v === uiLangSetting ? " selected" : ""}>${name ?? t("跟随浏览器")}</option>`).join("");
+$("#set-ui-lang").onchange = (e) => setUiLang(e.target.value);
 $("#seg-theme").onclick = (e) => { if (e.target.dataset.v) setSetting("theme", e.target.dataset.v); };
 $("#set-furigana").onchange = (e) => setSetting("furigana", e.target.checked);
 $("#set-autospeak").onchange = (e) => setSetting("autospeak", e.target.checked);

@@ -1,4 +1,5 @@
 // 语音面试: hands-free loop (read the question → record → silence → transcribe → send).
+import { t } from "../core/i18n.js";
 import { $, esc, toast } from "../core/dom.js";
 import { settings } from "../core/settings.js";
 import { japaneseOnly } from "../core/text.js";
@@ -61,17 +62,17 @@ export async function voiceFinish() {
   voiceUi();
   const got = await r.stop();
   if (!voice.on) return;
-  if (!voice.heard || got.peak < SILENT) { toast("没有听到声音，请再说一次"); return voiceListen(); }
+  if (!voice.heard || got.peak < SILENT) { toast(t("没有听到声音，请再说一次")); return voiceListen(); }
   const upload = uploadRecording(got);
   try {
     const { text } = await transcribeRecording(got, ivLang());
     if (!voice.on) return;
-    if (!text) { toast("没有识别出文字，请再说一次"); return voiceListen(); }
+    if (!text) { toast(t("没有识别出文字，请再说一次")); return voiceListen(); }
     voice.said = { text, upload };
     if (settings.voiceAutosend) { voice.phase = "confirm"; voiceUi(); voice.timer = setTimeout(voiceSend, 3000); }
     else voiceEdit();
   } catch (e) {
-    toast("语音识别失败：" + e.message);
+    toast(t("语音识别失败：") + e.message);
     voice.phase = "retry";
     voiceUi();
   }
@@ -100,12 +101,12 @@ export function voiceEdit(said = voice.said) {
   input.focus();
 }
 export function voiceOn() {
-  if (!recording()) { toast("语音面试要用录音识别：设置 → 语音输入 → 语音识别引擎 选本机 Whisper 或 OpenAI"); return; }
+  if (!recording()) { toast(t("语音面试要用录音识别：设置 → 语音输入 → 语音识别引擎 选本机 Whisper 或 OpenAI")); return; }
   const problem = engineProblem();
   if (problem) { toast(problem); return; }
   stopMic();
   voice.on = true;
-  if (!ttsSource()) toast("没有可用的朗读声音：面试官的话只显示文字，看完直接回答就行");
+  if (!ttsSource()) toast(t("没有可用的朗读声音：面试官的话只显示文字，看完直接回答就行"));
   if (iv.session?.state === "idle") {
     if (!ttsBusy) ttsSay(japaneseOnly(lastQuestion())); // hear the current question first
     voice.phase = "idle";
@@ -132,25 +133,25 @@ export function voiceUi() {
   bar.hidden = !voice.on;
   if (!voice.on) { bar.innerHTML = ""; return; }
   const btn = (act, label, primary = false) => `<button type="button" class="btn${primary ? " primary" : ""}" data-vb="${act}">${label}</button>`;
-  const off = btn("off", "退出语音");
+  const off = btn("off", t("退出语音"));
   let state = "", text = "", said = "", actions = "";
   const p = voice.phase;
   if (ttsBusy && ["idle", "waiting", "speaking"].includes(p)) {
-    state = `${VB_WAVE} 面试官在说话`; text = "说完后自动开始录音"; actions = btn("skip", "跳过，直接回答");
+    state = t("{0} 面试官在说话", VB_WAVE); text = t("说完后自动开始录音"); actions = btn("skip", t("跳过，直接回答"));
   } else if (p === "waiting" || p === "speaking" || p === "sending" || p === "idle") {
-    state = `<span class="dots"><i></i><i></i><i></i></span> ${p === "sending" ? "发送中" : "面试官在想"}`; text = "轮到你时会自动开始录音";
+    state = `<span class="dots"><i></i><i></i><i></i></span> ${p === "sending" ? t("发送中") : t("面试官在想")}`; text = t("轮到你时会自动开始录音");
   } else if (p === "listening") {
-    state = `${VB_DOT} ${voice.heard ? "在听" : "请回答"}`;
-    text = `<span class="meter"><i id="vb-level"></i></span> <span class="vb-time" id="vb-time">${mmss(voice.seconds)}</span> · ${voice.heard ? `停顿 ${settings.vadSilence} 秒自动结束` : "开口说话就会开始计时"}`;
-    actions = btn("done", "说完了", true) + btn("redo", "重录");
+    state = `${VB_DOT} ${voice.heard ? t("在听") : t("请回答")}`;
+    text = `<span class="meter"><i id="vb-level"></i></span> <span class="vb-time" id="vb-time">${mmss(voice.seconds)}</span> · ${voice.heard ? t("停顿 {0} 秒自动结束", settings.vadSilence) : t("开口说话就会开始计时")}`;
+    actions = btn("done", t("说完了"), true) + btn("redo", t("重录"));
   } else if (p === "transcribing") {
-    state = `<span class="dots"><i></i><i></i><i></i></span> 识别中`; text = `${esc(ENGINE_NAMES[asr.engine])}`;
+    state = `<span class="dots"><i></i><i></i><i></i></span> ${t("识别中")}`; text = `${esc(ENGINE_NAMES[asr.engine])}`;
   } else if (p === "confirm") {
-    state = "即将发送"; said = esc(voice.said?.text ?? ""); actions = btn("send", "立即发送", true) + btn("edit", "修改") + btn("redo", "重录");
+    state = t("即将发送"); said = esc(voice.said?.text ?? ""); actions = btn("send", t("立即发送"), true) + btn("edit", t("修改")) + btn("redo", t("重录"));
   } else if (p === "editing") {
-    state = "已填入输入框"; text = "改好后按 Enter 发送，发送后继续语音面试"; actions = btn("redo", "重录");
+    state = t("已填入输入框"); text = t("改好后按 Enter 发送，发送后继续语音面试"); actions = btn("redo", t("重录"));
   } else if (p === "retry") {
-    state = "识别失败"; text = "可以重录，或者直接打字"; actions = btn("redo", "重录", true);
+    state = t("识别失败"); text = t("可以重录，或者直接打字"); actions = btn("redo", t("重录"), true);
   }
   bar.innerHTML = `<span class="vb-state">${state}</span><span class="vb-text">${text}</span><span class="vb-actions">${actions}${off}</span>`
     + (said ? `<div class="vb-said" lang="ja">${said}</div><i class="countdown" style="--count:3s"></i>` : "");
@@ -159,8 +160,8 @@ export function voiceUi() {
 export function voiceTick() {
   const lv = $("#vb-level");
   if (lv) lv.style.width = Math.min(100, voice.level * 400) + "%";
-  const t = $("#vb-time");
-  if (t) t.textContent = mmss(voice.seconds);
+  const time = $("#vb-time");
+  if (time) time.textContent = mmss(voice.seconds);
 }
 $("#voice-bar").onclick = (e) => {
   const act = e.target.closest("[data-vb]")?.dataset.vb;
