@@ -80,7 +80,16 @@ import { DATA, INTERVIEWS, ROOT, loadConfig } from "./lib/store.mjs";
 const args = process.argv.slice(2);
 const PORT = Number((args.includes("--port") && args[args.indexOf("--port") + 1]) || process.env.PORT || 5173);
 const HOST = "127.0.0.1";
-const INDEX = path.join(ROOT, "web", "index.html");
+const WEB = path.join(ROOT, "web");
+const INDEX = path.join(WEB, "index.html");
+// The page's stylesheets and ES modules (web/css, web/js), read from disk on every request like index.html.
+const STATIC_TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8" };
+function staticFile(pathname) {
+  if (!/^\/(css|js)\/[\w./-]+$/.test(pathname) || pathname.includes("..")) return null;
+  const type = STATIC_TYPES[path.extname(pathname)];
+  const file = path.join(WEB, pathname);
+  return type && file.startsWith(WEB + path.sep) ? { file, type } : null;
+}
 const ICON = path.join(ROOT, "assets", "hanaseru.ico");
 
 // index.html is read from disk on every request, but this server's own code only at startup. After an update
@@ -485,6 +494,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return sendFile(res, INDEX, "text/html; charset=utf-8");
   if (req.method === "GET" && url.pathname === "/favicon.ico") return sendFile(res, ICON, "image/x-icon");
+  const asset = req.method === "GET" && staticFile(url.pathname);
+  if (asset) return sendFile(res, asset.file, asset.type);
   if (req.method === "GET" && url.pathname === "/api/agent/events") return events(req, res, channelOf(url.searchParams.get("ch")));
   try {
     const body = await route(req, url);

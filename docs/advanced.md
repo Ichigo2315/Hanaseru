@@ -78,3 +78,19 @@ Codex：直接说「面试 SEGA 45分钟」「练卡片」，`AGENTS.md` 会指�
 
 - 内置卡组：`decks/business-ja.json`（商务日语、敬语）、`decks/expressions-ja.json`（面试例句）、`decks/vocab-ja.json`（高频词汇）、`decks/grammar-hanabira.json`（hanabira.org N1/N2 文法改编，见 [ATTRIBUTION](../decks/ATTRIBUTION.md)）
 - 注音由 kuromoji 自动生成，读错时在 JSON 里写 `{漢字|よみ}` 覆盖
+
+## 代码结构
+
+| 路径 | 内容 |
+|---|---|
+| `scripts/web.mjs` | 本地服务器：页面、静态文件和 JSON API |
+| `scripts/lib/` | 服务器的各部分：AI 会话（`agent.mjs`、`codex.mjs`）、卡片、语音识别、朗读、录音、资料、Whisper 安装… |
+| `web/index.html` | 页面结构（各个视图的 HTML） |
+| `web/css/` | 样式，按区域分文件，按 `index.html` 里的顺序加载 |
+| `web/js/main.js` | 入口；不需要构建，浏览器直接加载 ES 模块 |
+| `web/js/core/` | 通用：DOM、API、文本、标签、Markdown、本地设置、服务器状态 |
+| `web/js/views/` | 复习、卡组、复盘、会话、历史等视图 |
+| `web/js/interview/` | 面试对话、语音面试、只听不看 |
+| `web/js/settings/` | 设置页的各部分 |
+| `web/js/speech/`、`web/js/voice/` | 朗读；录音和语音识别 |
+| `workflows/` | AI 的工作流（面试、复盘、调研、出题、自由会话） |

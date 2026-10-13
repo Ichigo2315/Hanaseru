@@ -1,0 +1,59 @@
+:root {
+  --bg: #f6f3ec;
+  --surface: #fffdf8;
+  --surface-2: #efeae0;
+  --ink: #1f1d1a;
+  --muted: #6d675d;
+  --faint: #9a9387;
+  --line: #e0d9cb;
+  --accent: #2c4f8f;
+  --accent-soft: #e3e9f5;
+  --on-accent: #ffffff;
+  --again: #b8432f;
+  --hard: #9a6a12;
+  --good: #2e7a4c;
+  --easy: #2d68a8;
+  --rt: #7b7468;
+  --t-expression: #2b6f8e; --t-vocab: #3d7a37; --t-grammar: #7349a0; --t-keigo: #a5512a;
+  --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 6px 24px rgb(40 30 10 / 6%);
+  --radius: 14px;
+  --font-zh: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-ja: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+  --font-ja-serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131417; --surface: #1c1e23; --surface-2: #25282f; --ink: #ebe7df; --muted: #a29c91; --faint: #767168;
+    --line: #31343c; --accent: #93acea; --accent-soft: #263150; --on-accent: #0f1320;
+    --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194; --t-expression: #7cc0dd; --t-vocab: #8fcf86; --t-grammar: #c2a0ea; --t-keigo: #e8a07a;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 25%);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131417; --surface: #1c1e23; --surface-2: #25282f; --ink: #ebe7df; --muted: #a29c91; --faint: #767168;
+  --line: #31343c; --accent: #93acea; --accent-soft: #263150; --on-accent: #0f1320;
+  --again: #ec7a63; --hard: #d9a64a; --good: #6cc58f; --easy: #7fb2ea; --rt: #a8a194; --t-expression: #7cc0dd; --t-vocab: #8fcf86; --t-grammar: #c2a0ea; --t-keigo: #e8a07a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 25%);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.65 var(--font-zh);
+  min-height: 100vh; accent-color: var(--accent);
+}
+[lang="ja"], .ja { font-family: var(--font-ja); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+ruby { ruby-position: over; }
+rt { font-size: 0.5em; color: var(--rt); font-weight: 400; letter-spacing: 0; user-select: none; }
+rp { display: none; }
+.no-furigana rt { visibility: hidden; }
+.no-furigana ruby:hover rt, .no-furigana ruby:focus rt { visibility: visible; }

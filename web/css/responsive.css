@@ -1,0 +1,38 @@
+/* ---------- small screens ---------- */
+@media (max-width: 720px) {
+  body { font-size: 14.5px; }
+  .top-inner { padding: 8px 12px; gap: 8px; }
+  .brand span { display: none; }
+  .tabs { order: 3; width: 100%; }
+  .tabs a { flex: 1; justify-content: center; }
+  main { padding: 14px 12px 140px; }
+  .setup { padding: 18px; }
+  .setup-fields { grid-template-columns: 1fr 1fr; }
+  .setup-fields label:first-child { grid-column: 1 / -1; }
+  .card { padding: 18px 18px 20px; min-height: 300px; }
+  .prompt { margin-top: 18px; }
+  .grades {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; gap: 6px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line);
+  }
+  .grade { box-shadow: none; padding: 8px 2px; }
+  .grade kbd, .keys { display: none; }
+  .flip-row .btn { width: 100%; }
+  .filter-panel { padding: 12px; gap: 10px; }
+  .search-box { flex-basis: 100%; }
+  .select-wrap { flex: 1 1 0; }
+  .select-wrap select { width: 100%; max-width: none; }
+  .row-label { display: none; }
+  .reviews { grid-template-columns: 1fr; }
+  .iv-list { position: static; }
+  .reviews.reading .iv-list { display: none; }
+  .reviews.reading .back-link { display: inline-block; }
+  .reviews:not(.reading):not(.no-list) .doc-pane { display: none; }
+  .doc { padding: 18px 16px; }
+  .iv-forms { grid-template-columns: 1fr; }
+  .panel { padding: 16px; }
+  .msg { max-width: 96%; }
+  .role-grid { grid-template-columns: 1fr; }
+  .tabs a { padding: 0 6px; }
+}
