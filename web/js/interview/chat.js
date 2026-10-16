@@ -5,7 +5,7 @@ import { $, SPEAKER, esc, toast } from "../core/dom.js";
 import { renderMarkdown } from "../core/markdown.js";
 import { store } from "../core/settings.js";
 import { japaneseOnly } from "../core/text.js";
-import { listening, updateListenUi } from "./listen.js";
+import { interviewing, listening, updateListenUi } from "./listen.js";
 import { voice, voiceOff, voiceTurn, voiceUi } from "./voice.js";
 import { handleStartError } from "../settings/engines.js";
 import { FAST_REASONS, ROLE_NAMES, loadAgentSettings, loadModels, modelLabel, models, renderModelLines } from "../settings/models.js";
@@ -59,7 +59,8 @@ export function connectEvents() {
     const wasDone = i >= 0 && iv.messages[i].done;
     if (i >= 0) iv.messages[i] = b; else iv.messages.push(b);
     renderBubble(b);
-    if (b.role === "assistant" && b.done && !wasDone && !b.aside && (iv.autoread || listening() || voice.on) && !document.hidden) ttsSay(japaneseOnly(b.text));
+    // Read aloud only the interviewer: not research reports, and not the debrief that follows the interview.
+    if (b.role === "assistant" && b.done && !wasDone && !b.aside && interviewing() && (iv.autoread || listening() || voice.on) && !document.hidden) ttsSay(japaneseOnly(b.text));
   });
   iv.es.addEventListener("delta", (e) => {
     const { id, text } = JSON.parse(e.data);
@@ -109,9 +110,10 @@ export function renderChat(full) {
   fast.title = s.fast.state === "on" ? t("fast mode 已开启（以 Claude Code 返回为准）") : FAST_REASONS[s.fast.reason] ?? t("等待 Claude Code 返回状态");
   $("#btn-interrupt").hidden = s.kind !== "interview" || s.role !== "interviewer";
   $("#btn-autoread").setAttribute("aria-pressed", String(iv.autoread));
-  const interviewing = s.kind === "interview" && s.role === "interviewer";
-  $("#btn-voice").hidden = $("#btn-listen").hidden = !interviewing;
-  if (voice.on && !interviewing) voiceOff();
+  // Voice, listen-only and auto-read are for the interviewer only (not research, not the debrief).
+  const asInterviewer = interviewing();
+  $("#btn-voice").hidden = $("#btn-listen").hidden = $("#btn-autoread").hidden = !asInterviewer;
+  if (voice.on && !asInterviewer) voiceOff();
   updateListenUi();
   voiceUi();
   const busy = s.state === "busy" || s.state === "starting";

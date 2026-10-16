@@ -7,7 +7,10 @@ import { speak, ttsSay, ttsSource, ttsStop } from "../speech/tts.js";
 
 // 只听不看: the interviewer's words are read aloud and stay blurred until revealed (one by one, or by
 // leaving the mode). Only with a voice to read them: without one there would be nothing to go on.
-export const listening = () => iv.listenOnly && Boolean(ttsSource());
+// Only while the interviewer is talking: once the interview ends the same chat carries the debrief,
+// which is neither hidden nor read aloud.
+export const interviewing = () => iv.session?.kind === "interview" && iv.session.role === "interviewer";
+export const listening = () => iv.listenOnly && Boolean(ttsSource()) && interviewing();
 export function updateListenUi() {
   const can = Boolean(ttsSource());
   const btn = $("#btn-listen");
