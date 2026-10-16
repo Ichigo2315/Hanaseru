@@ -77,11 +77,28 @@ export function studyRender(full) {
     ? `<div class="notice err">${esc(tm(s.error))}${/log ?in/i.test(s.error) ? `<br>${t("登录可能已过期：在「设置 → AI 引擎」里重新登录后再试。")}` : ""}</div>`
     : !active && st.viewing ? `<div class="notice">${t("这是 {0} 的对话（{1}）。直接发消息就能接着聊。", esc(fmtWhen(st.viewing.updatedAt)), esc(ENGINE_LABEL[st.viewing.engine] ?? ""))}</div>` : "";
 }
+/** The next message starts a new conversation about this interview's debrief ({ id, title }), or null. */
+export function studyAbout(about) {
+  st.about = about;
+  const el = $("#st-about");
+  el.hidden = !about;
+  if (!about) return;
+  el.innerHTML = `<span>${t("关于面试复盘：")}<b>${esc(about.title)}</b> · ${t("发送后会开始一段新对话，AI 会先读这场面试的记录和复盘")}</span><button type="button" class="link-btn" aria-label="${t("取消")}">✕</button>`;
+  el.querySelector("button").onclick = () => studyAbout(null);
+  setTimeout(() => stInput.focus(), 0);
+}
+
 export async function studyAsk(text) {
   text = text.trim();
   if (!text) return false;
   const s = st.session;
   try {
+    if (st.about) {
+      await api("/api/agent/start", { kind: "study", question: text, interview: st.about.id, force: true });
+      st.viewing = null;
+      studyAbout(null);
+      return true;
+    }
     if (st.viewing) {
       await api("/api/agent/resume", { id: st.viewing.id, text });
       st.viewing = null; // the live session's snapshot takes over

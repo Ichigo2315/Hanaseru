@@ -1,7 +1,9 @@
 // 复盘: list of interviews, review document with its cards and recorded answers.
 import { t } from "../core/i18n.js";
 import { api } from "../core/api.js";
-import { $, esc, safeHtml } from "../core/dom.js";
+import { $, esc, safeHtml, toast } from "../core/dom.js";
+import { refreshStats } from "./stats.js";
+import { studyAbout } from "./study.js";
 import { renderMarkdown } from "../core/markdown.js";
 import { store } from "../core/settings.js";
 import { japaneseOnly } from "../core/text.js";
@@ -64,6 +66,7 @@ export async function renderReviews(id) {
     </a>`).join("");
   const doc = $("#doc");
   if (!current) { doc.innerHTML = ""; return; }
+  const item = list.find((i) => i.id === current);
   const recs = api(`/api/interviews/${encodeURIComponent(current)}/recordings`).catch(() => []);
   try {
     const { markdown, cards } = await api(`/api/interviews/${encodeURIComponent(current)}/review`);
@@ -73,8 +76,29 @@ export async function renderReviews(id) {
   }
   const list2 = await recs;
   if (list2.length) doc.insertAdjacentHTML("beforeend", recordingsHtml(list2));
+  doc.insertAdjacentHTML("afterbegin", `<div class="doc-actions">
+      ${item?.hasReview ? `<button class="btn" type="button" data-iv-continue="${esc(current)}">${t("继续对话")}</button>` : ""}
+      <button class="btn danger" type="button" data-iv-delete="${esc(current)}">${t("删除")}</button>
+    </div>`);
+  doc.querySelector("[data-iv-continue]")?.addEventListener("click", () => {
+    studyAbout({ id: current, title: item.title.replace(/^面试复盘[:：]\s*/, "") });
+    location.hash = "#study";
+  });
+  doc.querySelector("[data-iv-delete]").addEventListener("click", () => deleteInterview(item ?? { id: current, cards: 0 }));
   if (id) window.scrollTo({ top: 0 });
 }
+/** Delete an interview after confirming; its cards only if the user also says so. */
+async function deleteInterview(item) {
+  if (!confirm(t("删除这场面试（{0}）？面试记录、复盘和录音都会删除，不能恢复。", item.id))) return;
+  const cards = item.cards > 0 && confirm(t("这场面试生成了 {0} 张卡片，要一起删除吗？（选「取消」保留卡片）", item.cards));
+  try {
+    const r = await api("/api/interviews/delete", { id: item.id, cards });
+    toast(r.removedCards ? t("已删除，连同 {0} 张卡片", r.removedCards) : t("已删除"));
+    refreshStats();
+  } catch (e) { toast(t("删除失败：") + e.message); return; }
+  if (location.hash === "#reviews") renderReviews(); else location.hash = "#reviews";
+}
+
 export function recordingsHtml(list) {
   const total = list.reduce((a, r) => a + (Number(r.seconds) || 0), 0);
   return `<section class="rec-list"><h2>${t("回答录音")}<small>${t("{0} 段 · 共 {1}", list.length, mmss(total))}</small></h2>`

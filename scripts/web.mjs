@@ -12,12 +12,14 @@
 //   POST /api/undo                              revert the last grade made through this server
 //   GET  /api/interviews
 //   GET  /api/interviews/<id>/review            { markdown, cards } — review.md and the cards it produced
+//   POST /api/interviews/delete { id, cards }    delete an interview's folder (transcript, review, recordings); cards: its cards too
 //   GET  /api/companies                         targets file + researched companies
 //   GET  /api/session                           running interview clock (data/active-session.json)
 //   Agent sessions run on two channels side by side: ch=main (interview / company research) and ch=study (free study).
 //   GET  /api/agent?ch=main|study               current session of that channel + messages
 //   GET  /api/agent/events?ch=main|study        SSE: snapshot, bubble, delta, meta
-//   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, question }
+//   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, question, interview? }  interview: a free
+//                                                study conversation about that interview's debrief
 //   POST /api/agent/send  { text, ch, audio?: [recording id], seconds?: { id: s } }  audio: recordings of this answer
 //   POST /api/recordings?ch=&seconds=           body: the recording (audio/webm|ogg|mp4) → { id, url, seconds }
 //   GET  /api/recordings/<scope>/<file>         a saved recording
@@ -145,6 +147,24 @@ function interviews() {
       return { id, title, hasReview, cards: cards.filter((c) => c.source === `interview:${id}`).length };
     })
     .sort((a, b) => b.id.localeCompare(a.id));
+}
+
+const validInterviewId = (id) => typeof id === "string" && /^[\w.-]+$/.test(id) && !id.startsWith(".") && fs.existsSync(path.join(INTERVIEWS, id));
+
+/** Delete an interview: its folder (transcript, review, recordings) and, if asked, the cards it produced. */
+function deleteInterview({ id, cards }) {
+  if (!validInterviewId(id)) throw Object.assign(new Error("没有这场面试"), { status: 404 });
+  const live = sessions.main;
+  if (activeSession()?.id === id || (live && live.interviewId === id && live.state === "busy")) throw Object.assign(new Error("这场面试还在进行，先结束它再删除"), { status: 409 });
+  fs.rmSync(path.join(INTERVIEWS, id), { recursive: true, force: true });
+  let removedCards = 0;
+  if (cards) {
+    const all = loadCards();
+    const keep = all.filter((c) => c.source !== `interview:${id}`);
+    removedCards = all.length - keep.length;
+    if (removedCards) saveCards(keep);
+  }
+  return { ok: true, removedCards };
 }
 
 function readReview(id) {
@@ -277,6 +297,7 @@ async function route(req, url) {
     if (p === "/api/grade") return grade(await readBody(req));
     if (p === "/api/undo") return undo();
     if (p === "/api/agent/start") return startAgent(await readBody(req));
+    if (p === "/api/interviews/delete") return deleteInterview(await readBody(req));
     if (p === "/api/agent/resume") return resumeConversation(await readBody(req));
     if (p === "/api/conversations/delete") {
       const { id } = await readBody(req);
@@ -385,7 +406,7 @@ const sseClients = new Set(); // attach() of each open event stream
 
 const ENGINE_NAMES = { claude: "Claude Code（Claude 账号）", codex: "Codex（ChatGPT 账号）" };
 
-async function startAgent({ kind, company, minutes, mode, question, force }) {
+async function startAgent({ kind, company, minutes, mode, question, force, interview }) {
   if (!["interview", "prep", "study"].includes(kind)) throw Object.assign(new Error("kind must be interview|prep|study"), { status: 400 });
   const ch = kind === "study" ? "study" : "main";
   company = String(company ?? "").replace(/\s+/g, " ").trim();
@@ -405,8 +426,11 @@ async function startAgent({ kind, company, minutes, mode, question, force }) {
   const session = (sessions[ch] = new Session({ kind, company, minutes, mode }));
   if (kind === "study") trackConversation(session, { id: session.id });
   question = String(question ?? "").trim().slice(0, 4000);
-  const first = { interview: `/interview ${company} ${minutes} ${mode}`, prep: `/prep ${company}`, study: `/study ${question}`.trim() }[kind];
-  const label = { interview: `模拟面试：${company} · ${minutes} 分钟 · ${mode}`, prep: `调研：${company}`, study: "自由会话" }[kind];
+  // A study conversation about an interview's debrief: the AI reads it first (the user only sees their question).
+  const about = kind === "study" && validInterviewId(interview) ? interview : null;
+  const context = about ? `【关于面试复盘 ${about}】先读 data/interviews/${about}/review.md（复盘）和 data/interviews/${about}/transcript.md（面试记录），了解这场面试和复盘指出的问题，再回答下面的问题；回答时结合这场面试的具体内容，需要时把要点做成卡片。问题：` : "";
+  const first = { interview: `/interview ${company} ${minutes} ${mode}`, prep: `/prep ${company}`, study: `/study ${context}${question}`.trim() }[kind];
+  const label = { interview: `模拟面试：${company} · ${minutes} 分钟 · ${mode}`, prep: `调研：${company}`, study: about ? `自由会话 · 面试复盘 ${about}` : "自由会话" }[kind];
   session.messages.push({ id: "start", role: "system", text: label, done: true });
   // The first question rides along with /study; show it as the user's own message.
   if (kind === "study" && question) session.messages.push({ id: "q0", role: "user", text: question, done: true });

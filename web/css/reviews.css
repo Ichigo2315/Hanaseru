@@ -33,3 +33,6 @@
 .doc small { color: var(--faint); font-size: 12px; }
 .doc ruby { font-family: var(--font-ja); }
 .back-link { display: none; margin-bottom: 12px; }
+.doc-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
+.btn.danger { color: var(--again); border-color: color-mix(in srgb, var(--again) 40%, var(--line)); }
+.btn.danger:hover { background: color-mix(in srgb, var(--again) 10%, transparent); }

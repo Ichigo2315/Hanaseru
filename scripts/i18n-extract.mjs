@@ -31,7 +31,11 @@ for (const f of fs.readdirSync(jsDir, { recursive: true })) {
   const src = fs.readFileSync(path.join(jsDir, f), "utf8");
   walk.simple(acorn.parse(src, { ecmaVersion: "latest", sourceType: "module" }), {
     CallExpression(n) {
-      if (n.callee.type === "Identifier" && n.callee.name === "t" && n.arguments[0]?.type === "Literal") add(n.arguments[0].value, "js/" + f);
+      if (n.callee.type === "Identifier" && n.callee.name === "t" && n.arguments[0]?.type === "Literal") {
+        // Keys are compared as written, while this list normalizes whitespace: a line break would never match.
+        if (/\n/.test(n.arguments[0].value)) console.error(`warning: line break in t() key (js/${f}): ${n.arguments[0].value.slice(0, 40)}`);
+        add(n.arguments[0].value, "js/" + f);
+      }
     },
   });
 }
