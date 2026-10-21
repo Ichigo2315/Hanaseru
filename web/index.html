@@ -57,6 +57,14 @@
               <option value="strict">strict：不提示，全部留到复盘</option>
             </select></label>
           </div>
+          <label class="field">面试设定<small class="muted">可选：面试类型、面试官、想练或想避开的内容</small>
+            <textarea id="iv-notes" rows="2" maxlength="1000" placeholder="例：这是人事面试，不要问太多技术细节；面试官是人事部长，重点问志望动机和入社后的规划"></textarea>
+          </label>
+          <div class="note-presets" id="iv-presets">
+            <button type="button" class="chip" data-preset="这是人事面试：重点问人柄、志望动机、价值观和入社后的规划，不要深挖技术细节。">人事面试</button>
+            <button type="button" class="chip" data-preset="这是技术面试：面试官是现场工程师，重点深挖项目经历、技术选型的理由和遇到的难题。">技术面试</button>
+            <button type="button" class="chip" data-preset="这是最终面试（役員面试）：面试官是役员，问题少而深，重点确认入社意愿、长期职业规划和与公司价值观的契合。">最终面试（役員）</button>
+          </div>
           <div class="model-line" id="iv-models"></div>
           <div class="setup-foot"><span class="muted" style="font-size:13px">卡住时直接说中文，或在句子里打 ？</span><button class="btn primary">开始面试</button></div>
         </form>

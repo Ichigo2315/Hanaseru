@@ -41,7 +41,18 @@ export async function startAgent(body) {
     location.hash = "#interview";
   } catch (e) { handleStartError(e); }
 }
-$("#form-interview").onsubmit = (e) => { e.preventDefault(); startAgent({ kind: "interview", company: $("#iv-company").value, minutes: Number($("#iv-minutes").value), mode: $("#iv-mode").value }); };
+$("#form-interview").onsubmit = (e) => { e.preventDefault(); startAgent({ kind: "interview", company: $("#iv-company").value, minutes: Number($("#iv-minutes").value), mode: $("#iv-mode").value, notes: $("#iv-notes").value }); };
+// 面试设定: free text for the interviewer (kind of interview, who asks, what to stress or avoid); remembered.
+$("#iv-notes").value = store.get("ivNotes", "");
+$("#iv-notes").oninput = (e) => store.set("ivNotes", e.target.value);
+$("#iv-presets").onclick = (e) => {
+  const preset = e.target.closest("[data-preset]")?.dataset.preset;
+  if (!preset) return;
+  const box = $("#iv-notes");
+  box.value = box.value.trim() ? box.value.trim() + "\n" + preset : preset;
+  store.set("ivNotes", box.value);
+  box.focus();
+};
 $("#form-prep").onsubmit = (e) => { e.preventDefault(); startAgent({ kind: "prep", company: $("#prep-company").value }); };
 export function connectEvents() {
   if (iv.es) return;

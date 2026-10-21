@@ -57,7 +57,7 @@ export function setUiLang(v) {
 }
 
 // ---------- static markup ----------
-const ATTRS = ["title", "placeholder", "aria-label", "alt"];
+const ATTRS = ["title", "placeholder", "aria-label", "alt", "data-preset"];
 /** Translate the text and attributes of the page's own markup (not content rendered later). */
 export function translatePage(root = document.body) {
   document.documentElement.lang = locale;

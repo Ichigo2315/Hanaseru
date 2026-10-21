@@ -43,7 +43,7 @@ for (const f of fs.readdirSync(jsDir, { recursive: true })) {
 // ---------- static markup ----------
 const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<!--[\s\S]*?-->/g, "");
 for (const seg of html.split(/<[^>]*>/)) add(seg.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"), "index.html");
-for (const m of html.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"]*)"/g)) add(m[1], "index.html");
+for (const m of html.matchAll(/\b(?:title|placeholder|aria-label|alt|data-preset)="([^"]*)"/g)) add(m[1], "index.html");
 const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
 if (title) add(title, "index.html");
 

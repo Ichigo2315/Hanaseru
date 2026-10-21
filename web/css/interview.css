@@ -135,3 +135,8 @@ input[type="text"] { border: 1px solid var(--line); background: var(--surface); 
 .rec-item .q { font-family: var(--font-ja); font-size: 13px; color: var(--muted); }
 .rec-item .a { font-family: var(--font-ja); font-size: 15px; line-height: 1.8; }
 .rec-item .aplay { width: fit-content; }
+#iv-notes { width: 100%; min-height: 54px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; font: 14px/1.6 var(--font-zh); color: var(--ink); resize: vertical; }
+#form-interview .field small { margin-left: 8px; font-weight: 400; font-size: 12px; }
+.note-presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -6px; }
+.note-presets .chip { cursor: pointer; }
+.note-presets .chip:hover { border-color: var(--accent); color: var(--accent); }

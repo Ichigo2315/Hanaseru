@@ -18,7 +18,7 @@
 //   Agent sessions run on two channels side by side: ch=main (interview / company research) and ch=study (free study).
 //   GET  /api/agent?ch=main|study               current session of that channel + messages
 //   GET  /api/agent/events?ch=main|study        SSE: snapshot, bubble, delta, meta
-//   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, question, interview? }  interview: a free
+//   POST /api/agent/start { kind: interview|prep|study, company, minutes, mode, notes?, question, interview? }  notes: 面试设定  interview: a free
 //                                                study conversation about that interview's debrief
 //   POST /api/agent/send  { text, ch, audio?: [recording id], seconds?: { id: s } }  audio: recordings of this answer
 //   POST /api/recordings?ch=&seconds=           body: the recording (audio/webm|ogg|mp4) → { id, url, seconds }
@@ -406,7 +406,7 @@ const sseClients = new Set(); // attach() of each open event stream
 
 const ENGINE_NAMES = { claude: "Claude Code（Claude 账号）", codex: "Codex（ChatGPT 账号）" };
 
-async function startAgent({ kind, company, minutes, mode, question, force, interview }) {
+async function startAgent({ kind, company, minutes, mode, notes, question, force, interview }) {
   if (!["interview", "prep", "study"].includes(kind)) throw Object.assign(new Error("kind must be interview|prep|study"), { status: 400 });
   const ch = kind === "study" ? "study" : "main";
   company = String(company ?? "").replace(/\s+/g, " ").trim();
@@ -429,9 +429,13 @@ async function startAgent({ kind, company, minutes, mode, question, force, inter
   // A study conversation about an interview's debrief: the AI reads it first (the user only sees their question).
   const about = kind === "study" && validInterviewId(interview) ? interview : null;
   const context = about ? `【关于面试复盘 ${about}】先读 data/interviews/${about}/review.md（复盘）和 data/interviews/${about}/transcript.md（面试记录），了解这场面试和复盘指出的问题，再回答下面的问题；回答时结合这场面试的具体内容，需要时把要点做成卡片。问题：` : "";
-  const first = { interview: `/interview ${company} ${minutes} ${mode}`, prep: `/prep ${company}`, study: `/study ${context}${question}`.trim() }[kind];
+  // 面试设定 from the form rides along after the arguments; the workflow gives it priority over its defaults.
+  notes = kind === "interview" ? String(notes ?? "").trim().slice(0, 1000) : "";
+  const setting = notes ? `\n【面试设定（用户补充，优先遵守）】\n${notes}` : "";
+  const first = { interview: `/interview ${company} ${minutes} ${mode}${setting}`, prep: `/prep ${company}`, study: `/study ${context}${question}`.trim() }[kind];
   const label = { interview: `模拟面试：${company} · ${minutes} 分钟 · ${mode}`, prep: `调研：${company}`, study: about ? `自由会话 · 面试复盘 ${about}` : "自由会话" }[kind];
   session.messages.push({ id: "start", role: "system", text: label, done: true });
+  if (notes) session.messages.push({ id: "notes", role: "system", text: `面试设定：${notes}`, done: true });
   // The first question rides along with /study; show it as the user's own message.
   if (kind === "study" && question) session.messages.push({ id: "q0", role: "user", text: question, done: true });
   session.start(first).catch((e) => session.meta({ state: "error", error: e.message }));
