@@ -1,3 +1,5 @@
+**中文** | [English](README.en.md)
+
 # Hanaseru（話せる）
 
 > AI mock interviews in Japanese that turn every answer you couldn't say into a flashcard.
